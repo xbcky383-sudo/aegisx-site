@@ -97,6 +97,8 @@ async function handleAuth(req,env,u){
    [cookie(STATE_COOKIE,state,600,"/auth"),cookie("aegisx_auth_next",next,600,"/auth")]);
  }
  if(u.pathname==="/auth/callback"&&req.method==="GET"){
+  if(!(await ipRateLimit(env,req,"auth-callback",30,60*60*1000)))
+   return jsonNoStore({ok:false,error:"rate_limited"},429);
   const clearState=cookie(STATE_COOKIE,"",0,"/auth");
   const next=cookieValue(req,"aegisx_auth_next")==="/support"?"/support":"/dashboard";
   const clearNext=cookie("aegisx_auth_next","",0,"/auth");
@@ -176,11 +178,28 @@ function sameOrigin(req,u){
  const site=req.headers.get("sec-fetch-site");
  return site==="same-origin"||site==="none";
 }
-async function readJson(req){
+async function readBodyText(req,max){
  const len=Number(req.headers.get("content-length")||0);
- if(len>16384)return null;
- const text=await req.text().catch(()=>"");
- if(text.length>16384)return null;
+ if(len>max)return null;
+ if(!req.body)return "";
+ const reader=req.body.getReader();
+ const chunks=[];let total=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   total+=value.byteLength;
+   if(total>max){await reader.cancel().catch(()=>{});return null;}
+   chunks.push(value);
+  }
+ }catch{return null;}
+ const buf=new Uint8Array(total);let off=0;
+ for(const c of chunks){buf.set(c,off);off+=c.byteLength;}
+ return new TextDecoder().decode(buf);
+}
+async function readJson(req){
+ const text=await readBodyText(req,16384);
+ if(text==null)return null;
  try{return JSON.parse(text);}catch{return null;}
 }
 function cleanTicketText(v,max){
@@ -225,6 +244,19 @@ async function ipRateLimit(env,req,action,limit,windowMs){
  const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")||"unknown";
  return rateLimit(env,"ip:"+String(ip).slice(0,64),action,limit,windowMs);
 }
+const memRate=new Map();
+function memRateLimit(req,action,limit,windowMs){
+ const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")||"unknown";
+ const key=action+":"+String(ip).slice(0,64);
+ const now=Date.now();
+ let hits=memRate.get(key);
+ if(!hits){hits=[];memRate.set(key,hits);
+  if(memRate.size>5000){for(const [k,v] of memRate){if(!v.length||now-v[v.length-1]>=windowMs)memRate.delete(k);}}}
+ while(hits.length&&now-hits[0]>=windowMs)hits.shift();
+ if(hits.length>=limit)return false;
+ hits.push(now);
+ return true;
+}
 async function handleTickets(req,env,u){
  if(!authConfigured(env))return jsonNoStore({ok:false,error:"not_configured"},503);
  const session=await readSession(req,env);
@@ -232,15 +264,20 @@ async function handleTickets(req,env,u){
  if(!userId)return jsonNoStore({ok:false,error:"unauthorized"},401);
  const admin=isAdmin(env,userId);
  if(req.method!=="GET"&&!sameOrigin(req,u))return jsonNoStore({ok:false,error:"bad_origin"},403);
- if(!(await ipRateLimit(env,req,"tickets",300,60*60*1000)))return jsonNoStore({ok:false,error:"rate_limited"},429);
+ if(!memRateLimit(req,"tickets",300,60*60*1000))return jsonNoStore({ok:false,error:"rate_limited"},429);
  if(req.method==="POST"&&!(req.headers.get("content-type")||"").includes("application/json"))
   return jsonNoStore({ok:false,error:"invalid"},400);
  const parts=u.pathname.split("/").filter(Boolean); // api,tickets[,id[,reply|close|delete]]
  if(parts.length===2&&req.method==="GET"){
   const ids=await ticketIndex(env);
-  const loaded=await Promise.all(ids.map(id=>loadTicket(env,id)));
-  const tickets=loaded.filter(t=>t&&(admin||t.owner_id===userId)).slice(0,100).map(ticketSummary);
-  tickets.sort((a,b)=>(b.updated_at||0)-(a.updated_at||0));return jsonNoStore({ok:true,admin,tickets});
+  const found=[];
+  for(let i=0;i<ids.length&&found.length<100;i+=50){
+   const loaded=await Promise.all(ids.slice(i,i+50).map(id=>loadTicket(env,id)));
+   for(const t of loaded)if(t&&(admin||t.owner_id===userId))found.push(t);
+  }
+  const tickets=found.map(ticketSummary)
+   .sort((a,b)=>(b.updated_at||0)-(a.updated_at||0)).slice(0,100);
+  return jsonNoStore({ok:true,admin,tickets});
  }
  if(parts.length===2&&req.method==="POST"){
   const d=await readJson(req);
@@ -252,9 +289,10 @@ async function handleTickets(req,env,u){
    return jsonNoStore({ok:false,error:"rate_limited"},429);
   const ids=await ticketIndex(env);
   let openMine=0;
-  for(const id of ids){
-   const old=await loadTicket(env,id);
-   if(old&&old.owner_id===userId&&old.status==="open")openMine++;
+  for(let i=0;i<ids.length&&openMine<5;i+=50){
+   const loaded=await Promise.all(ids.slice(i,i+50).map(id=>loadTicket(env,id)));
+   for(const old of loaded)
+    if(old&&old.owner_id===userId&&old.status==="open")openMine++;
   }
   if(openMine>=5)return jsonNoStore({ok:false,error:"too_many_open"},429);
   const now=Date.now();
@@ -331,9 +369,17 @@ function withSecurityHeaders(res){
  h.set("strict-transport-security","max-age=31536000; includeSubDomains");
  return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});
 }
+const pageCache=new Map();
 async function servePage(req,env,u){
- const res=await env.ASSETS.fetch(new Request(new URL("/",u.origin),req));
  const meta=PAGE_META[u.pathname]||PAGE_META["/"];
+ const cached=pageCache.get(u.pathname);
+ if(cached){
+  if(req.headers.get("if-none-match")===cached.etag)
+   return new Response(null,{status:304,headers:{etag:cached.etag,"cache-control":"public, max-age=60, must-revalidate"}});
+  return new Response(req.method==="HEAD"?null:cached.html,
+   {status:200,headers:{"content-type":"text/html; charset=utf-8",etag:cached.etag,"cache-control":"public, max-age=60, must-revalidate"}});
+ }
+ const res=await env.ASSETS.fetch(new Request(new URL("/",u.origin),req));
  const type=res.headers.get("content-type")||"";
  if(!res.ok||!type.includes("text/html"))return res;
  let html=await res.text();
@@ -346,18 +392,24 @@ async function servePage(req,env,u){
   .replace(/(<link rel="canonical" href=")[^"]*(")/,"$1"+url+"$2")
   .replace(/(<meta name="twitter:title" content=")[^"]*(")/,"$1"+meta.title+"$2")
   .replace(/(<meta name="twitter:description" content=")[^"]*(")/,"$1"+meta.desc+"$2");
- const h=new Headers(res.headers);h.set("cache-control","public, max-age=60, must-revalidate");
- return new Response(html,{status:200,headers:h});
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(html));
+ const etag='"'+b64url(digest).slice(0,32)+'"';
+ pageCache.set(u.pathname,{html,etag});
+ if(req.headers.get("if-none-match")===etag)
+  return new Response(null,{status:304,headers:{etag,"cache-control":"public, max-age=60, must-revalidate"}});
+ const h=new Headers(res.headers);
+ h.set("cache-control","public, max-age=60, must-revalidate");h.set("etag",etag);
+ return new Response(req.method==="HEAD"?null:html,{status:200,headers:h});
 }
 
 export default{
- async fetch(req,env){
+ async fetch(req,env,ctx){
   const u=new URL(req.url);
-  const res=await route(req,env,u);
+  const res=await route(req,env,u,ctx);
   return withSecurityHeaders(res);
  }
 };
-async function route(req,env,u){
+async function route(req,env,u,ctx){
   // Layer: method + path whitelist, size cap. Normal browsing unaffected.
   if(!["GET","HEAD","POST","DELETE"].includes(req.method))return jsonNoStore({ok:false,error:"method_not_allowed"},405);
   if(u.pathname.length>256||u.search.length>1024)return jsonNoStore({ok:false,error:"invalid"},400);
@@ -379,18 +431,35 @@ async function route(req,env,u){
    return new Response("User-agent: *\nAllow: /\nSitemap: "+SITE_ORIGIN+"/sitemap.xml\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600"}});
   if(u.pathname==="/api/tickets"||u.pathname.startsWith("/api/tickets/"))return handleTickets(req,env,u);
   if(u.pathname==="/api/stats"&&req.method==="GET"){
+   const cache=(typeof caches!=="undefined"&&caches.default)?caches.default:null;
+   const cacheKey=new Request(u.origin+"/api/stats");
+   if(cache){
+    const hit=await cache.match(cacheKey).catch(()=>null);
+    if(hit)return hit;
+   }
    const vals=await Promise.all(BOTS.map(b=>env.STATS.get(b,"json")));
-   const out={};BOTS.forEach((b,i)=>out[b]=vals[i]||null);
-   return Response.json(out,{headers:{"cache-control":"public, max-age=30"}});
+   const num=v=>Number.isFinite(Number(v))?Math.max(0,Math.floor(Number(v))):0;
+   const out={};
+   BOTS.forEach((b,i)=>{
+    const d=vals[i];
+    out[b]=d?{online:!!d.online,uptime_secs:num(d.uptime_secs),guilds:num(d.guilds),
+     warnings:d.warnings==null?null:num(d.warnings),updated_at:num(d.updated_at)}:null;
+   });
+   const res=Response.json(out,{headers:{"cache-control":"public, max-age=30, s-maxage=30, stale-while-revalidate=60"}});
+   if(cache&&ctx&&ctx.waitUntil)ctx.waitUntil(cache.put(cacheKey,res.clone()).catch(()=>{}));
+   return res;
   }
   if(u.pathname==="/api/stats"&&req.method==="POST"){
-   if(!(await ipRateLimit(env,req,"stats-post",120,60*60*1000)))return new Response("rate limited",{status:429});
-   if(Number(req.headers.get("content-length")||0)>4096)return new Response("too large",{status:413});
-   const d=await req.json().catch(()=>null);
+   const raw=await readBodyText(req,4096);
+   if(raw==null)return new Response("too large",{status:413});
+   let d=null;try{d=JSON.parse(raw);}catch{}
    if(!d||!BOTS.includes(d.bot))return new Response("bad bot",{status:400});
    const key=env["STATS_KEY_"+d.bot.toUpperCase()]||env.STATS_KEY;
    if(!key||key.length<16)return new Response("not configured",{status:503});
-   if(!timingSafeEqual(req.headers.get("authorization")||"","Bearer "+key)){if(!(await ipRateLimit(env,req,"stats-fail",20,60*60*1000)))return new Response("rate limited",{status:429});return new Response("unauthorized",{status:401});}
+   if(!timingSafeEqual(req.headers.get("authorization")||"","Bearer "+key)){
+    if(!memRateLimit(req,"stats-fail",20,60*60*1000))return new Response("rate limited",{status:429});
+    return new Response("unauthorized",{status:401});
+   }
    const old=await env.STATS.get(d.bot,"json");
    if(old&&Date.now()-old.updated_at<240000)return Response.json({ok:true,throttled:true});
    const num=(v,max)=>Number.isFinite(Number(v))?Math.min(max,Math.max(0,Math.floor(Number(v)))):0;
