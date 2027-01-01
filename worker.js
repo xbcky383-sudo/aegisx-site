@@ -155,7 +155,7 @@ export default{
  async fetch(req,env){
   const u=new URL(req.url);
   if(u.pathname.startsWith("/auth/"))return handleAuth(req,env,u);
-  if(u.pathname==="/dashboard"&&req.method==="GET"){
+  if((u.pathname==="/dashboard"||u.pathname==="/settings")&&req.method==="GET"){
    return env.ASSETS.fetch(new Request(new URL("/",u.origin),req));
   }
   if(u.pathname==="/api/stats"&&req.method==="GET"){
