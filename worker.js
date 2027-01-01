@@ -138,8 +138,8 @@ async function handleAuth(req,env,u){
      try{return (BigInt(g.permissions||"0")&ADMIN_PERMISSION)===ADMIN_PERMISSION;}
      catch{return false;}
     })
-    .slice(0,30)
-    .map(g=>({id:g.id,name:cleanText(g.name,64)||"未命名伺服器",icon:cleanHash(g.icon),owner:Boolean(g.owner)}));
+    .slice(0,15)
+    .map(g=>({id:g.id,name:cleanText(g.name,40)||"未命名伺服器",icon:cleanHash(g.icon),owner:Boolean(g.owner)}));
    const payload={
     user:{id:userId,username:cleanText(me.username,64),global_name:cleanText(me.global_name,64),avatar:cleanHash(me.avatar)},
     guilds,
@@ -174,7 +174,7 @@ function sameOrigin(req,u){
  const referer=req.headers.get("referer");
  if(referer){try{return new URL(referer).origin===u.origin;}catch{return false;}}
  const site=req.headers.get("sec-fetch-site");
- return site==="same-origin"||site==="same-site"||site==="none";
+ return site==="same-origin"||site==="none";
 }
 async function readJson(req){
  const len=Number(req.headers.get("content-length")||0);
@@ -217,7 +217,7 @@ async function rateLimit(env,userId,action,limit,windowMs){
  const hits=(Array.isArray(old)?old:[]).filter(ts=>Number.isFinite(ts)&&now-ts<windowMs);
  if(hits.length>=limit)return false;
  hits.push(now);
- await env.STATS.put(key,JSON.stringify(hits),{expirationTtl:Math.ceil(windowMs/1000)+60});
+ try{await env.STATS.put(key,JSON.stringify(hits),{expirationTtl:Math.ceil(windowMs/1000)+60});}catch{return true;}
  return true;
 }
 
@@ -238,12 +238,8 @@ async function handleTickets(req,env,u){
  const parts=u.pathname.split("/").filter(Boolean); // api,tickets[,id[,reply|close|delete]]
  if(parts.length===2&&req.method==="GET"){
   const ids=await ticketIndex(env);
-  const tickets=[];
-  for(const id of ids){
-   const ticket=await loadTicket(env,id);
-   if(ticket&&(admin||ticket.owner_id===userId))tickets.push(ticketSummary(ticket));
-   if(tickets.length>=100)break;
-  }
+  const loaded=await Promise.all(ids.map(id=>loadTicket(env,id)));
+  const tickets=loaded.filter(t=>t&&(admin||t.owner_id===userId)).slice(0,100).map(ticketSummary);
   tickets.sort((a,b)=>(b.updated_at||0)-(a.updated_at||0));return jsonNoStore({ok:true,admin,tickets});
  }
  if(parts.length===2&&req.method==="POST"){
@@ -347,8 +343,10 @@ async function servePage(req,env,u){
   .replace(/(<meta property="og:title" content=")[^"]*(")/,"$1"+meta.title+"$2")
   .replace(/(<meta property="og:description" content=")[^"]*(")/,"$1"+meta.desc+"$2")
   .replace(/(<meta property="og:url" content=")[^"]*(")/,"$1"+url+"$2")
-  .replace(/(<link rel="canonical" href=")[^"]*(")/,"$1"+url+"$2");
- const h=new Headers(res.headers);h.set("cache-control","public, max-age=300");
+  .replace(/(<link rel="canonical" href=")[^"]*(")/,"$1"+url+"$2")
+  .replace(/(<meta name="twitter:title" content=")[^"]*(")/,"$1"+meta.title+"$2")
+  .replace(/(<meta name="twitter:description" content=")[^"]*(")/,"$1"+meta.desc+"$2");
+ const h=new Headers(res.headers);h.set("cache-control","public, max-age=60, must-revalidate");
  return new Response(html,{status:200,headers:h});
 }
 
@@ -372,7 +370,7 @@ async function route(req,env,u){
   if(u.pathname==="/favicon.ico"||u.pathname==="/favicon.svg")
    return new Response(FAVICON_SVG,{headers:{"content-type":"image/svg+xml","cache-control":"public, max-age=86400"}});
   if(u.pathname.startsWith("/auth/"))return handleAuth(req,env,u);
-  if(PAGE_META[u.pathname]&&req.method==="GET")return servePage(req,env,u);
+  if(PAGE_META[u.pathname]&&(req.method==="GET"||req.method==="HEAD"))return servePage(req,env,u);
   if(u.pathname==="/sitemap.xml"&&req.method==="GET"){
    const urls=Object.keys(PAGE_META).map(p=>"  <url><loc>"+SITE_ORIGIN+(p==="/"?"":p)+"</loc></url>").join("\n");
    return new Response('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls+"\n</urlset>\n",{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=3600"}});
@@ -395,8 +393,8 @@ async function route(req,env,u){
    if(!timingSafeEqual(req.headers.get("authorization")||"","Bearer "+key)){if(!(await ipRateLimit(env,req,"stats-fail",20,60*60*1000)))return new Response("rate limited",{status:429});return new Response("unauthorized",{status:401});}
    const old=await env.STATS.get(d.bot,"json");
    if(old&&Date.now()-old.updated_at<240000)return Response.json({ok:true,throttled:true});
-   const num=v=>Number.isFinite(Number(v))?Math.max(0,Math.floor(Number(v))):0;
-   const clean={online:!!d.online,uptime_secs:num(d.uptime_secs),guilds:num(d.guilds),warnings:d.warnings==null?null:num(d.warnings),updated_at:Date.now()};
+   const num=(v,max)=>Number.isFinite(Number(v))?Math.min(max,Math.max(0,Math.floor(Number(v)))):0;
+   const clean={online:!!d.online,uptime_secs:num(d.uptime_secs,315360000),guilds:num(d.guilds,10000000),warnings:d.warnings==null?null:num(d.warnings,100000000),updated_at:Date.now()};
    await env.STATS.put(d.bot,JSON.stringify(clean));
    return Response.json({ok:true});
   }
