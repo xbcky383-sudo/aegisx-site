@@ -782,6 +782,10 @@ nav a,.dash-entry{font-size:14px;font-weight:500;line-height:1.4;white-space:now
  .qa-q,.rule h3,.cmp-item{font-size:15px}
  .btn{min-height:48px;font-size:15px}
 }
+
+/* embed 防擠最終保險：不論快取/規則順序，embed 永遠單欄 */
+.cmd-stage>.dc-embed,.cmd-step.dc-embed{display:block!important;flex-direction:column!important}
+.dc-embed>.dc-embed-title,.dc-embed>.dc-embed-desc,.dc-embed>.dc-field,.dc-embed>.dc-footer{display:block!important;width:100%!important;max-width:100%!important;float:none!important;clear:both!important}
 </style>
 </head>
 <body>
