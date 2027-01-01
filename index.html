@@ -730,8 +730,12 @@ body.commands-mode .cmd-panel:not([hidden]) .cmd-list{animation:setIn 520ms var(
 .dc-help .dc-field{grid-column:1;margin-top:8px}
 .dc-help .dc-footer{grid-column:1/-1;margin-top:8px}
 .dc-help .dc-code{font-size:.85em;padding:.2em .4em;margin:-.2em 0}
+/* embed 本身是 .cmd-step（flex），必須改回 block，否則標題/描述/欄位/footer 被排成橫欄擠成直排 */
+.cmd-step.dc-embed{display:block}
+.dc-embed>.dc-embed-title,.dc-embed>.dc-embed-desc,.dc-embed>.dc-field,.dc-embed>.dc-footer{display:block;width:auto;min-width:0}
 @media(max-width:560px){
-.dc-embed{margin:6px 12px 4px 16px;max-width:calc(100% - 28px);box-sizing:border-box;overflow-wrap:anywhere}
+.dc-embed{display:block;margin:6px 12px 4px 16px;max-width:calc(100% - 28px);box-sizing:border-box;overflow-wrap:anywhere}
+.dc-embed>.dc-embed-title,.dc-embed>.dc-embed-desc,.dc-embed>.dc-field,.dc-embed>.dc-footer{display:block;width:auto;float:none;clear:both}
 .dc-embed-title{padding-right:0}
 .dc-embed.dc-help{display:block;margin:8px 0 4px;max-width:100%;padding:12px 14px 14px 12px}
 .dc-help .dc-thumb{float:right;width:56px;height:56px;margin:0 0 8px 12px}
