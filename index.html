@@ -786,6 +786,24 @@ nav a,.dash-entry{font-size:14px;font-weight:500;line-height:1.4;white-space:now
 /* embed 防擠最終保險：不論快取/規則順序，embed 永遠單欄 */
 .cmd-stage>.dc-embed,.cmd-step.dc-embed{display:block!important;flex-direction:column!important}
 .dc-embed>.dc-embed-title,.dc-embed>.dc-embed-desc,.dc-embed>.dc-field,.dc-embed>.dc-footer{display:block!important;width:100%!important;max-width:100%!important;float:none!important;clear:both!important}
+
+/* 演示完整顯示保險：不截斷、不因離屏暫停凍結在半透明、動畫快速播完停在完整狀態 */
+.cmd-detail,.cmd-demo,.cmd-stage,.dc-embed,.dc-field,.dc-field-value{height:auto!important;max-height:none!important}
+.cmd-demo{overflow:visible!important}
+.cmd-demo-head{border-radius:8px 8px 0 0}
+.cmd-stage{overflow:visible!important;border-radius:0 0 8px 8px}
+.cmd-demo.is-offscreen .cmd-step{animation-play-state:running!important}
+.cmd-demo.play .cmd-step{animation:msgin .45s var(--ease) both!important}
+.cmd-demo.play .cmd-step:nth-child(1){animation-delay:.05s!important}
+.cmd-demo.play .cmd-step:nth-child(2){animation-delay:.4s!important}
+.cmd-demo.play .cmd-step:nth-child(3){animation-delay:.75s!important}
+.cmd-demo.play .cmd-step:nth-child(4){animation-delay:1.1s!important}
+.cmd-demo.play .cmd-step:nth-child(5){animation-delay:1.45s!important}
+.cmd-demo.play .cmd-step:nth-child(6){animation-delay:1.8s!important}
+.dc-embed{display:flow-root!important}
+.dc-field-value,.dc-embed-desc{overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:none!important}
+@media(prefers-reduced-motion:reduce){.cmd-demo.play .cmd-step{animation:none!important;opacity:1!important;transform:none!important}}
+html.no-anim .cmd-demo.play .cmd-step{animation:none!important;opacity:1!important;transform:none!important}
 </style>
 </head>
 <body>
