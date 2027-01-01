@@ -579,6 +579,41 @@ body.settings-mode #settings .dash-card:nth-of-type(6){animation-delay:300ms}
  #settings .lang-toggle{max-width:none}
 }
 @media(prefers-reduced-motion:reduce){body.settings-mode #settings .dash-card{animation:none}#settings .dash-card:hover{transform:none}}
+
+/* 官方產品站字級規格（Wick/Discord 手機版比例）：中英同一套尺寸、字重、行距，切換不跳 */
+:root{--fs-body:16px;--lh-body:1.6;--fs-small:14px;--fs-caption:12px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-size:var(--fs-body);line-height:var(--lh-body);font-weight:400;letter-spacing:0;font-size-adjust:.5}
+h1{line-height:1.05;letter-spacing:-.02em}
+h2{font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1.25;letter-spacing:0;text-wrap:balance}
+html[lang="en"] h2,html[lang="en"] .tile-name,html[lang="en"] .closing-name{letter-spacing:-.015em}
+.hero-sub{font-size:18px;line-height:1.55;font-weight:400}
+.tile-name{line-height:1.15;letter-spacing:0}
+.tile-big{font-size:22px;line-height:1.5;font-weight:600}
+.feat h3,.dash-card h3{font-size:20px;line-height:1.35;font-weight:600;letter-spacing:0}
+.feat p,.cmp-cell,.rule p,.qa-a,.tile p,.tile-feats li{font-size:15px;line-height:1.6}
+.qa-q,.rule h3,.cmp-item{font-size:16px;line-height:1.45;font-weight:600}
+.btn,.replay{font-size:15px;font-weight:600;line-height:1.4;white-space:nowrap}
+nav a,.dash-entry{font-size:14px;font-weight:500;line-height:1.4;white-space:nowrap}
+.zone-label{min-height:32px;font-size:12px;line-height:1.4;white-space:nowrap}
+.drawer-txt b{font-size:15px;line-height:1.35;font-weight:600}
+.drawer-txt span{font-size:11px;line-height:1.4}
+.set-head{min-height:28px}
+.set-head h3{font-size:16px;line-height:1.4;font-weight:600}
+#settings .dash-card>p,#settings .dash-switch-row .dash-sw-txt span{font-size:14px;line-height:1.6}
+.lang-opt{font-size:13px;line-height:1.4;white-space:nowrap}
+@media(max-width:720px){
+ body{font-size:15px;line-height:1.6}
+ h1{font-size:clamp(52px,15vw,72px)}
+ .hero-sub{font-size:17px;line-height:1.55}
+ h2{font-size:27px;line-height:1.3}
+ .tile-name{font-size:28px}
+ .tile-big{font-size:19px;line-height:1.55}
+ .feat h3,.dash-card h3{font-size:18px}
+ .feat p,.cmp-cell,.rule p,.qa-a,.tile p,.tile-feats li{font-size:14px;line-height:1.6}
+ .qa-q,.rule h3,.cmp-item{font-size:15px}
+ .btn{min-height:48px;font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -940,7 +975,13 @@ body.settings-mode #settings .dash-card:nth-of-type(6){animation-delay:300ms}
    ["aria-label","title","content"].forEach(function(a){ if(els[i].hasAttribute(a)) applyAttr(els[i],a); });
   }
  }
+ var observer=null;
+ function observe(){
+  if(observer) observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["aria-label","title"]});
+ }
  function applyAll(){
+  /* 翻譯自己改的文字不能被 observer 當成新原文，否則中文原文被英文覆蓋、切不回來 */
+  if(observer){ observer.disconnect(); observer.takeRecords(); }
   document.documentElement.lang=(lang==="en")?"en":"zh-Hant";
   window.AEGISX_LANG=lang;
   walk(document.body);
@@ -950,6 +991,7 @@ body.settings-mode #settings .dash-card:nth-of-type(6){animation-delay:300ms}
    opts[i].classList.toggle("active",on);
    opts[i].setAttribute("aria-pressed",on?"true":"false");
   }
+  if(observer){ observer.takeRecords(); observe(); }
  }
  var btns=document.querySelectorAll(".lang-opt");
  for(var i=0;i<btns.length;i++)(function(b){
@@ -961,10 +1003,10 @@ body.settings-mode #settings .dash-card:nth-of-type(6){animation-delay:300ms}
  })(btns[i]);
  applyAll();
  if("MutationObserver" in window){
-  var busy=false;
-  new MutationObserver(function(muts){
-   if(busy||lang!=="en") return;
-   busy=true;
+  observer=new MutationObserver(function(muts){
+   if(lang!=="en") return;
+   /* 處理動態文字時先停 observer，自己翻譯造成的變動不要再進來覆蓋原文 */
+   observer.disconnect();
    muts.forEach(function(m){
     if(m.type==="childList"){
      m.addedNodes.forEach(function(n){ walk(n); });
@@ -981,8 +1023,10 @@ body.settings-mode #settings .dash-card:nth-of-type(6){animation-delay:300ms}
      applyAttr(el,m.attributeName);
     }
    });
-   busy=false;
-  }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["aria-label","title"]});
+   observer.takeRecords();
+   observe();
+  });
+  observe();
  }
 })();
 </script>
