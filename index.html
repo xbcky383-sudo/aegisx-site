@@ -884,6 +884,15 @@ body.privacy-mode #privacy,body.terms-mode #terms{display:block;padding-top:36px
 .install-atlantis .dash-soon{margin-left:auto}
 html.no-anim .install-step{opacity:1;transform:none;transition:none}
 @media(prefers-reduced-motion:reduce){.install-step{opacity:1;transform:none;transition:none}}
+
+/* 極致動態：微傾斜＋光暈跟隨（transform/opacity only） */
+.tile,.feat{overflow:hidden}.tile,.feat,.install-step{transform-style:preserve-3d;will-change:auto}
+.tile.tilting,.feat.tilting,.install-step.tilting{will-change:transform}
+.tile::after,.feat::after{content:"";position:absolute;inset:-40%;pointer-events:none;opacity:0;background:radial-gradient(320px 220px at center,rgba(168,195,174,.14),transparent 65%);transform:translate3d(var(--gx,0),var(--gy,0),0);transition:opacity 260ms var(--ease)}
+.tile.tilting::after,.feat.tilting::after{opacity:1}
+.hero-glow{will-change:transform}
+html.no-anim .tile::after,html.no-anim .feat::after{display:none}
+@media(prefers-reduced-motion:reduce){.tile::after,.feat::after{display:none}}
 </style>
 </head>
 <body>
@@ -928,8 +937,8 @@ html.no-anim .install-step{opacity:1;transform:none;transition:none}
         <div class="st"><span class="dot" aria-hidden="true"></span><b>Mochi</b><span>語音陪伴</span></div>
       </div>
       <div class="strip rv in" aria-label="AEGISX 分工一覽">
-        <div><b>3<em> 台</em></b><span>警告、處置、陪伴分工</span></div>
-        <div><b>2<em> 層</em></b><span>先警告，再依規則處置</span></div>
+        <div><b><span class="count" data-to="3">3</span><em> 台</em></b><span>警告、處置、陪伴分工</span></div>
+        <div><b><span class="count" data-to="2">2</span><em> 層</em></b><span>先警告，再依規則處置</span></div>
         <div><b>OCR</b><span>辨識常見詐騙圖</span></div>
         <div><b>自動<em>重連</em></b><span>Mochi 斷線自己回語音</span></div>
       </div>
@@ -2394,6 +2403,48 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
  }else{visible=true;start();}
  new MutationObserver(start).observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
  document.addEventListener("visibilitychange",function(){if(document.hidden)stop();else start();});
+})();
+</script>
+
+<script>
+(function(){
+ if(document.documentElement.classList.contains("no-anim"))return;
+ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ var fine=window.matchMedia&&matchMedia("(hover: hover) and (pointer: fine)").matches;
+ var raf=0,pending=null;
+ function apply(){
+  raf=0;if(!pending)return;var t=pending;pending=null;
+  if(t.glow){t.glow.style.transform="translate3d("+t.x+"px,"+t.y+"px,0)";return;}
+  var el=t.el,r=t.rect,px=(t.x-r.left)/r.width-.5,py=(t.y-r.top)/r.height-.5;
+  el.style.transform="perspective(900px) rotateX("+(-py*3).toFixed(2)+"deg) rotateY("+(px*3).toFixed(2)+"deg) translate3d(0,-2px,0)";
+  el.style.setProperty("--gx",(px*r.width*.6)+"px");el.style.setProperty("--gy",(py*r.height*.6)+"px");
+ }
+ function queue(t){pending=t;if(!raf)raf=requestAnimationFrame(apply);}
+ if(fine){
+  document.querySelectorAll(".tile,.feat,.install-step").forEach(function(el){
+   var rect=null;
+   el.addEventListener("pointerenter",function(e){if(e.pointerType!=="mouse"&&e.pointerType!=="pen")return;rect=el.getBoundingClientRect();el.classList.add("tilting");el.style.transition="transform 120ms ease-out";},{passive:true});
+   el.addEventListener("pointermove",function(e){if(!rect||(e.pointerType!=="mouse"&&e.pointerType!=="pen"))return;queue({el:el,rect:rect,x:e.clientX,y:e.clientY});},{passive:true});
+   el.addEventListener("pointerleave",function(){rect=null;el.classList.remove("tilting");el.style.transition="transform 320ms ease";el.style.transform="";},{passive:true});
+  });
+  var hero=document.querySelector(".hero"),glow=document.getElementById("heroGlow");
+  if(hero&&glow){var hr=null;
+   hero.addEventListener("pointerenter",function(){hr=hero.getBoundingClientRect();},{passive:true});
+   hero.addEventListener("pointermove",function(e){if(!hr||e.pointerType==="touch")return;queue({glow:glow,x:((e.clientX-hr.left)/hr.width-.5)*36,y:((e.clientY-hr.top)/hr.height-.5)*24});},{passive:true});
+   hero.addEventListener("pointerleave",function(){hr=null;glow.style.transform="";},{passive:true});
+  }
+ }
+ var counts=document.querySelectorAll(".count[data-to]");
+ if(counts.length&&"IntersectionObserver" in window){
+  var io=new IntersectionObserver(function(es){es.forEach(function(en){
+   if(!en.isIntersecting)return;io.unobserve(en.target);
+   var el=en.target,to=+el.getAttribute("data-to")||0,t0=performance.now(),dur=700;
+   function step(t){var k=Math.min(1,(t-t0)/dur);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1&&!document.hidden)requestAnimationFrame(step);else el.textContent=to;}
+   el.textContent="0";requestAnimationFrame(step);
+  });},{threshold:.4});
+  counts.forEach(function(el){io.observe(el);});
+ }
+ document.addEventListener("visibilitychange",function(){if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0;pending=null;}});
 })();
 </script>
 </body>
