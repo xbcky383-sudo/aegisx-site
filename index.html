@@ -447,6 +447,42 @@ header{box-shadow:0 12px 32px rgba(0,0,0,.28)}
 footer{padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(max-width:720px){nav{display:none}.hero{padding-top:48px}.bot-ava{width:56px;height:56px;border-radius:50%}}
 @media(prefers-reduced-motion:reduce){.logo-mark{transition:none}}
+
+/* 登入後台 */
+.dash-entry{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--btnline);border-radius:999px;background:var(--btn);color:var(--ink);font-size:14px;font-weight:600;touch-action:manipulation;transition:border-color 160ms var(--ease),transform 120ms var(--ease)}
+.dash-entry:hover{border-color:var(--state-hover-border)}
+.dash-entry:active{transform:scale3d(.97,.97,1)}
+.dash-entry:focus-visible{outline:none;box-shadow:var(--state-focus-ring)}
+body.dashboard-mode .hero,body.dashboard-mode .marquee,body.dashboard-mode main>section:not(#dashboard){display:none}
+body.dashboard-mode #dashboard{padding-top:24px}
+.dash-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--glass);box-shadow:var(--shadow);padding:28px;margin-top:20px}
+.dash-card h3{margin:0 0 8px;font-size:20px}
+.dash-card p{color:var(--ink2);line-height:1.7;margin:6px 0}
+.dash-user{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.dash-user img,.dash-user .dash-ava-fallback{width:64px;height:64px;border-radius:50%;border:1px solid var(--line);object-fit:cover;background:var(--recess)}
+.dash-user .dash-ava-fallback{display:inline-flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:var(--accent)}
+.dash-user-name{font-size:22px;font-weight:700}
+.dash-user-sub{color:var(--ink3);font-size:14px}
+.dash-spacer{flex:1}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:16px}
+.dash-guild{border:1px solid var(--line);border-radius:var(--radius-s,16px);background:var(--recess);padding:18px;display:flex;gap:14px;align-items:center}
+.dash-guild img,.dash-guild .dash-g-fallback{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:rgba(244,242,236,.04)}
+.dash-guild .dash-g-fallback{display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent)}
+.dash-guild b{display:block;font-size:16px;overflow-wrap:anywhere}
+.dash-guild span{color:var(--ink3);font-size:13px}
+.dash-switch-row{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line2)}
+.dash-switch-row:first-of-type{border-top:none}
+.dash-switch-row .dash-sw-txt{flex:1}
+.dash-switch-row .dash-sw-txt b{display:block}
+.dash-switch-row .dash-sw-txt span{color:var(--ink3);font-size:13px}
+.dash-switch{flex:none;width:52px;height:30px;border-radius:999px;border:1px solid var(--state-disabled-border);background:var(--state-disabled-bg);position:relative;cursor:not-allowed;opacity:.65}
+.dash-switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink3)}
+.dash-soon{flex:none;font-size:13px;color:var(--accent)}
+.dash-bots{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:16px}
+.dash-bot{border:1px solid var(--line);border-radius:var(--radius-s,16px);background:var(--recess);padding:18px}
+.dash-bot h4{margin:0 0 8px;font-size:17px}
+.dash-bot p{margin:4px 0;font-size:14px}
+@media(max-width:560px){.dash-card{padding:22px}.dash-entry{padding:0 13px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -465,6 +501,7 @@ footer{padding-bottom:env(safe-area-inset-bottom,0px)}
       <a href="#faq" data-zone="faq">06 常見問題</a>
     <a href="#data" data-zone="data">07 數據中心</a>
     </nav>
+    <a class="dash-entry" href="/dashboard">登入後台</a>
   </div>
 </header>
 <main id="top" tabindex="-1">
@@ -477,10 +514,10 @@ footer{padding-bottom:env(safe-area-inset-bottom,0px)}
       <h1 aria-label="AEGISX"><span class="ch">A</span><span class="ch">E</span><span class="ch">G</span><span class="ch">I</span><span class="ch">S</span><span class="ch">X</span></h1>
       <p class="hero-sub">一台機器人什麼都做，出錯就直接罰錯人。AEGISX 用三台分工：<strong>Atlantis</strong> 先看見、先警告，<strong>kawaii</strong> 再依規則處置，<strong>Mochi</strong> 陪在語音裡，斷線自動重連。看見、處置、陪伴，分開做。</p>
       <div class="actions">
+        <a class="btn" href="/dashboard">登入後台</a>
         <button class="btn" type="button" disabled aria-disabled="true">邀請機器人<span class="soon">即將開放</span></button>
         <button class="btn" type="button" disabled aria-disabled="true">客服伺服器<span class="soon">即將開放</span></button>
       </div>
-      <p class="hero-note">邀請與客服連結準備中，開放後會直接放在這裡。</p>
       <div class="status" aria-label="三台機器人分工狀態">
         <div class="st"><span class="dot" aria-hidden="true"></span><b>kawaii</b><span>執行處置</span></div>
         <div class="st"><span class="dot" aria-hidden="true"></span><b>Atlantis</b><span>只警告，不處罰</span></div>
@@ -653,15 +690,39 @@ footer{padding-bottom:env(safe-area-inset-bottom,0px)}
   <section id="data" tabindex="-1"><div class="wrap">
     <div class="zone-label"><span>07</span>數據中心區</div>
     <div class="sec-head"><span class="sec-no">07</span><h2>機器人數據中心</h2></div>
-    <p class="sec-sub">真實數據，接上的機器人每 5 分鐘回報。還沒接上的顯示「待接上」，不放假數字。</p>
     <div class="tiles" id="dataTiles"></div>
     <p class="sec-sub" id="dataUpdated">讀取中…</p>
+  </div></section>
+
+  <section id="dashboard" tabindex="-1"><div class="wrap">
+    <div class="zone-label"><span>08</span>登入後台區</div>
+    <div class="sec-head"><span class="sec-no">08</span><h2>登入後台</h2></div>
+    <div class="dash-card" id="dashAuthCard">
+      <h3 id="dashAuthTitle">讀取中…</h3>
+      <p id="dashAuthText">正在確認登入狀態。</p>
+      <div id="dashAuthBody"></div>
+    </div>
+    <div class="dash-card" id="dashGuildCard" hidden>
+      <h3>你的伺服器</h3>
+      <p>只顯示你是擁有者、或有管理員權限的伺服器。</p>
+      <div class="dash-grid" id="dashGuilds"></div>
+    </div>
+    <div class="dash-card" id="dashBotCard" hidden>
+      <h3>三台機器人</h3>
+      <div class="dash-bots" id="dashBots"></div>
+    </div>
+    <div class="dash-card" id="dashSettingsCard" hidden>
+      <h3>伺服器設定</h3>
+      <div class="dash-switch-row"><div class="dash-sw-txt"><b>詐騙警告</b><span>Atlantis 偵測到詐騙內容時先警告</span></div><span class="dash-soon">即將開放</span><button class="dash-switch" type="button" disabled aria-disabled="true" aria-label="詐騙警告，即將開放"></button></div>
+      <div class="dash-switch-row"><div class="dash-sw-txt"><b>自動處置</b><span>kawaii 依伺服器規則處置炸群行為</span></div><span class="dash-soon">即將開放</span><button class="dash-switch" type="button" disabled aria-disabled="true" aria-label="自動處置，即將開放"></button></div>
+      <div class="dash-switch-row"><div class="dash-sw-txt"><b>語音陪伴</b><span>Mochi 坐在語音房，斷線自動重連</span></div><span class="dash-soon">即將開放</span><button class="dash-switch" type="button" disabled aria-disabled="true" aria-label="語音陪伴，即將開放"></button></div>
+    </div>
   </div></section>
   <section class="closing">
     <div class="wrap section-pad">
       <p class="closing-name rv">AEGIS<span class="x">X</span></p>
-      <p class="rv d1">邀請與客服，即將開放。</p>
       <div class="actions">
+        <a class="btn" href="/dashboard">登入後台</a>
         <button class="btn" type="button" disabled aria-disabled="true">邀請機器人<span class="soon">即將開放</span></button>
         <button class="btn" type="button" disabled aria-disabled="true">客服伺服器<span class="soon">即將開放</span></button>
       </div>
@@ -694,6 +755,7 @@ footer{padding-bottom:env(safe-area-inset-bottom,0px)}
     <a href="#demo" data-zone="demo"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.8 20h18.4z"/><path d="M12 10v4.2M12 17.2h.01"/></svg></span><span class="drawer-txt"><b>警告示範</b><span>05 · DEMO</span></span></a>
     <a href="#faq" data-zone="faq"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4A2.6 2.6 0 1 1 12 12.4V14M12 17h.01"/></svg></span><span class="drawer-txt"><b>常見問題</b><span>06 · FAQ</span></span></a>
     <a href="#data" data-zone="data"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="drawer-txt"><b>數據中心</b><span>07 · DATA</span></span></a>
+    <a href="/dashboard"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/></svg></span><span class="drawer-txt"><b>登入後台</b><span>08 · DASHBOARD</span></span></a>
   </nav>
   <div class="drawer-foot"><span class="mono">AEGISX</span><br>kawaii · Atlantis · Mochi</div>
 </aside>
@@ -961,6 +1023,8 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
       links[i].classList.toggle("active", links[i].getAttribute("data-zone")===zone);
   }
   function go(link){
+    var href=link.getAttribute("href");
+    if(!href || href.charAt(0)!=="#") return false;
     /* 同一幀兩件事一起開始：抽屜滑出關閉 + 頁面絲滑捲到那一區，
        看得到移動過程，不再瞬間跳。 */
     closeDrawer(false);
@@ -990,6 +1054,8 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
         /* 手指幾乎沒移動、不是在捲抽屜，才算點分類 */
         if(Math.abs(t.clientX-sx)>12 || Math.abs(t.clientY-sy)>12) return;
         if(Date.now()-st>800) return;
+        var href=link.getAttribute("href");
+        if(!href || href.charAt(0)!=="#") return;
         lastTouchNav=Date.now();
         lastTouchX=t.clientX; lastTouchY=t.clientY;
         lastTouchHash=link.getAttribute("href");
@@ -1038,6 +1104,118 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
  }
  function load(){fetch("/api/stats").then(function(r){if(!r.ok)throw 0;return r.json();}).then(render).catch(function(){document.getElementById("dataUpdated").textContent="讀取失敗，顯示上次數據";});}
  load();setInterval(load,60000);
+})();
+</script>
+
+<script>
+(function(){
+ var isDash=location.pathname==="/dashboard";
+ if(isDash){
+  document.body.classList.add("dashboard-mode");
+  var links=document.querySelectorAll('a[href^="#"]');
+  for(var i=0;i<links.length;i++){var h=links[i].getAttribute("href");if(h&&h.length>1)links[i].setAttribute("href","/"+h);}
+ }
+ var title=document.getElementById("dashAuthTitle"),
+     text=document.getElementById("dashAuthText"),
+     body=document.getElementById("dashAuthBody");
+ if(!title)return;
+ function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+ function showPreparing(){
+  title.textContent="後台準備中";
+  text.textContent="Discord 登入還沒設定完成，先不能登入。設定好後這裡會出現登入按鈕。";
+  body.innerHTML="";
+  var b=el("button","btn","用 Discord 登入");b.type="button";b.disabled=true;b.setAttribute("aria-disabled","true");
+  var soon=el("span","soon","準備中");b.appendChild(soon);body.appendChild(b);
+ }
+ function showLogin(){
+  title.textContent="用 Discord 登入";
+  text.textContent="只讀你的名稱、頭像，和你有管理員權限的伺服器清單。不會拿到密碼，也不會幫你發訊息。";
+  body.innerHTML="";
+  if(new URLSearchParams(location.search).get("auth")==="error"){
+   body.appendChild(el("p",null,"登入沒有完成，請再試一次。"));
+  }
+  var a=el("a","btn","用 Discord 登入");a.href="/auth/login";body.appendChild(a);
+ }
+ function avatarUrl(user){
+  if(user&&/^\d{5,25}$/.test(user.id||"")&&/^[A-Za-z0-9_]{5,64}$/.test(user.avatar||""))
+   return "https://cdn.discordapp.com/avatars/"+user.id+"/"+user.avatar+".png?size=128";
+  return null;
+ }
+ function guildIconUrl(g){
+  if(g&&/^\d{5,25}$/.test(g.id||"")&&/^[A-Za-z0-9_]{5,64}$/.test(g.icon||""))
+   return "https://cdn.discordapp.com/icons/"+g.id+"/"+g.icon+".png?size=128";
+  return null;
+ }
+ function fmt(sec){if(!sec)return"—";var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return (d?d+"天 ":"")+h+"小時 "+m+"分";}
+ function loadBots(){
+  var names={kawaii:"kawaii",atlantis:"Atlantis",mochi:"Mochi"};
+  fetch("/api/stats").then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(data){
+   var box=document.getElementById("dashBots");box.innerHTML="";
+   Object.keys(names).forEach(function(k){
+    var d=data&&data[k];
+    var fresh=d&&d.online&&(Date.now()-d.updated_at<660000);
+    var card=el("article","dash-bot");
+    card.appendChild(el("h4",null,names[k]));
+    card.appendChild(el("p",null,d?(fresh?"● 在線":"● 離線／未回報"):"○ 待接上"));
+    card.appendChild(el("p",null,"運行時間："+(d?fmt(d.uptime_secs):"—")));
+    card.appendChild(el("p",null,"伺服器數："+(d?d.guilds:"—")));
+    card.appendChild(el("p",null,"警告數："+(d&&d.warnings!=null?d.warnings:"—")));
+    box.appendChild(card);
+   });
+  }).catch(function(){
+   document.getElementById("dashBots").textContent="數據讀取失敗，請稍後再試。";
+  });
+ }
+ function showUser(data){
+  var user=data.user||{};
+  var name=user.global_name||user.username||"Discord 使用者";
+  title.textContent="已登入";
+  text.textContent="這是你的後台。伺服器清單是登入當下讀到的，權限有變時重新登入就會更新。";
+  body.innerHTML="";
+  var row=el("div","dash-user");
+  var url=avatarUrl(user);
+  if(url){var img=document.createElement("img");img.src=url;img.alt="";img.loading="lazy";row.appendChild(img);}
+  else row.appendChild(el("span","dash-ava-fallback",name.slice(0,1).toUpperCase()));
+  var info=el("div");
+  info.appendChild(el("div","dash-user-name",name));
+  if(user.username)info.appendChild(el("div","dash-user-sub","@"+user.username));
+  row.appendChild(info);
+  row.appendChild(el("span","dash-spacer"));
+  var out=el("button","btn","登出");out.type="button";
+  out.addEventListener("click",function(){
+   out.disabled=true;
+   fetch("/auth/logout",{method:"POST"}).then(function(){location.href="/dashboard";})
+    .catch(function(){out.disabled=false;});
+  });
+  row.appendChild(out);
+  body.appendChild(row);
+  var guilds=Array.isArray(data.guilds)?data.guilds:[];
+  var gbox=document.getElementById("dashGuilds");gbox.innerHTML="";
+  if(!guilds.length)gbox.appendChild(el("p",null,"沒有找到你有管理員權限的伺服器。"));
+  guilds.forEach(function(g){
+   var card=el("article","dash-guild");
+   var icon=guildIconUrl(g);
+   if(icon){var gi=document.createElement("img");gi.src=icon;gi.alt="";gi.loading="lazy";card.appendChild(gi);}
+   else card.appendChild(el("span","dash-g-fallback",(g.name||"?").slice(0,1).toUpperCase()));
+   var info2=el("div");
+   info2.appendChild(el("b",null,g.name||"未命名伺服器"));
+   info2.appendChild(el("span",null,g.owner?"擁有者":"管理員"));
+   card.appendChild(info2);
+   gbox.appendChild(card);
+  });
+  document.getElementById("dashGuildCard").hidden=false;
+  document.getElementById("dashBotCard").hidden=false;
+  document.getElementById("dashSettingsCard").hidden=false;
+  loadBots();
+ }
+ fetch("/auth/me",{headers:{accept:"application/json"}}).then(function(r){
+  return r.json().catch(function(){return null;}).then(function(data){return{status:r.status,data:data};});
+ }).then(function(res){
+  var data=res.data;
+  if(!data||data.configured===false){showPreparing();return;}
+  if(data.authenticated){showUser(data);return;}
+  showLogin();
+ }).catch(function(){showPreparing();});
 })();
 </script>
 </body>
