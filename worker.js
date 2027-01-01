@@ -3,6 +3,11 @@ const SESSION_COOKIE="aegisx_session";
 const STATE_COOKIE="aegisx_oauth_state";
 const SESSION_TTL=7*24*60*60;
 const ADMIN_PERMISSION=8n;
+const DEFAULT_ADMIN_ID="1390651141024649237";
+const TICKET_CATEGORIES=["general","kawaii","atlantis","mochi","account","other"];
+const TICKET_INDEX_KEY="ticket:index";
+const TICKET_INDEX_MAX=500;
+const TICKET_MESSAGES_MAX=100;
 
 function authConfigured(env){
  return Boolean(env.DISCORD_CLIENT_ID&&env.DISCORD_CLIENT_SECRET&&env.SESSION_SECRET&&String(env.SESSION_SECRET).length>=16);
@@ -78,6 +83,7 @@ async function handleAuth(req,env,u){
  if(u.pathname==="/auth/login"&&req.method==="GET"){
   if(!authConfigured(env))return redirect(origin+"/dashboard?auth=not_configured");
   const state=b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const next=u.searchParams.get("next")==="/support"?"/support":"/dashboard";
   const q=new URLSearchParams({
    client_id:String(env.DISCORD_CLIENT_ID),
    redirect_uri:origin+"/auth/callback",
@@ -86,16 +92,18 @@ async function handleAuth(req,env,u){
    state
   });
   return redirect("https://discord.com/oauth2/authorize?"+q.toString(),
-   [cookie(STATE_COOKIE,state,600,"/auth")]);
+   [cookie(STATE_COOKIE,state,600,"/auth"),cookie("aegisx_auth_next",next,600,"/auth")]);
  }
  if(u.pathname==="/auth/callback"&&req.method==="GET"){
   const clearState=cookie(STATE_COOKIE,"",0,"/auth");
-  if(!authConfigured(env))return redirect(origin+"/dashboard?auth=not_configured",[clearState]);
+  const next=cookieValue(req,"aegisx_auth_next")==="/support"?"/support":"/dashboard";
+  const clearNext=cookie("aegisx_auth_next","",0,"/auth");
+  if(!authConfigured(env))return redirect(origin+next+"?auth=not_configured",[clearState,clearNext]);
   const code=u.searchParams.get("code");
   const state=u.searchParams.get("state");
   const saved=cookieValue(req,STATE_COOKIE);
   if(!code||!state||!saved||!timingSafeEqual(state,saved))
-   return redirect(origin+"/dashboard?auth=error",[clearState]);
+   return redirect(origin+next+"?auth=error",[clearState,clearNext]);
   try{
    const tokenRes=await fetch("https://discord.com/api/v10/oauth2/token",{
     method:"POST",
@@ -136,10 +144,10 @@ async function handleAuth(req,env,u){
     exp:Date.now()+SESSION_TTL*1000
    };
    const session=await makeSession(env,payload);
-   return redirect(origin+"/dashboard",
-    [cookie(SESSION_COOKIE,session,SESSION_TTL,"/"),clearState]);
+   return redirect(origin+next,
+    [cookie(SESSION_COOKIE,session,SESSION_TTL,"/"),clearState,clearNext]);
   }catch{
-   return redirect(origin+"/dashboard?auth=error",[clearState]);
+   return redirect(origin+next+"?auth=error",[clearState,clearNext]);
   }
  }
  if(u.pathname==="/auth/logout"){
@@ -151,13 +159,144 @@ async function handleAuth(req,env,u){
  return jsonNoStore({ok:false},404);
 }
 
+
+function adminIds(env){
+ const raw=typeof env.ADMIN_IDS==="string"?env.ADMIN_IDS.split(",").map(s=>s.trim()).filter(s=>cleanId(s)):[];
+ return raw.length?raw:[DEFAULT_ADMIN_ID];
+}
+function isAdmin(env,userId){return adminIds(env).includes(userId);}
+function sameOrigin(req,u){
+ const origin=req.headers.get("origin");
+ if(origin)return origin===u.origin;
+ const referer=req.headers.get("referer");
+ if(referer){try{return new URL(referer).origin===u.origin;}catch{return false;}}
+ const site=req.headers.get("sec-fetch-site");
+ return site==="same-origin"||site==="same-site"||site==="none";
+}
+async function readJson(req){
+ const len=Number(req.headers.get("content-length")||0);
+ if(len>16384)return null;
+ const text=await req.text().catch(()=>"");
+ if(text.length>16384)return null;
+ try{return JSON.parse(text);}catch{return null;}
+}
+function cleanTicketText(v,max){
+ if(typeof v!=="string")return "";
+ return v.replace(/\r\n?/g,"\n").trim().slice(0,max);
+}
+async function ticketIndex(env){
+ const idx=await env.STATS.get(TICKET_INDEX_KEY,"json").catch(()=>null);
+ return Array.isArray(idx)?idx.filter(id=>typeof id==="string"&&/^[A-Za-z0-9_-]{8,64}$/.test(id)).slice(0,TICKET_INDEX_MAX):[];
+}
+async function saveTicket(env,ticket){
+ await env.STATS.put("ticket:"+ticket.id,JSON.stringify(ticket));
+}
+async function loadTicket(env,id){
+ if(!/^[A-Za-z0-9_-]{8,64}$/.test(id||""))return null;
+ const ticket=await env.STATS.get("ticket:"+id,"json").catch(()=>null);
+ if(!ticket||ticket.id!==id||!cleanId(ticket.owner_id)||!Array.isArray(ticket.messages))return null;
+ return ticket;
+}
+function ticketSummary(ticket){
+ return {id:ticket.id,category:ticket.category,title:ticket.title,status:ticket.status,
+  owner_id:ticket.owner_id,owner_name:ticket.owner_name,created_at:ticket.created_at,
+  updated_at:ticket.updated_at,message_count:ticket.messages.length};
+}
+function ticketDetail(ticket){return {...ticketSummary(ticket),messages:ticket.messages};}
+async function rateLimit(env,userId,action,limit,windowMs){
+ const key="ticket:rate:"+userId+":"+action;
+ const now=Date.now();
+ const old=await env.STATS.get(key,"json").catch(()=>null);
+ const hits=(Array.isArray(old)?old:[]).filter(ts=>Number.isFinite(ts)&&now-ts<windowMs);
+ if(hits.length>=limit)return false;
+ hits.push(now);
+ await env.STATS.put(key,JSON.stringify(hits),{expirationTtl:Math.ceil(windowMs/1000)+60});
+ return true;
+}
+async function handleTickets(req,env,u){
+ if(!authConfigured(env))return jsonNoStore({ok:false,error:"not_configured"},503);
+ const session=await readSession(req,env);
+ const userId=session&&session.user&&cleanId(session.user.id);
+ if(!userId)return jsonNoStore({ok:false,error:"unauthorized"},401);
+ const admin=isAdmin(env,userId);
+ if(req.method!=="GET"&&!sameOrigin(req,u))return jsonNoStore({ok:false,error:"bad_origin"},403);
+ const parts=u.pathname.split("/").filter(Boolean); // api,tickets[,id[,reply|close]]
+ if(parts.length===2&&req.method==="GET"){
+  const ids=await ticketIndex(env);
+  const tickets=[];
+  for(const id of ids){
+   const ticket=await loadTicket(env,id);
+   if(ticket&&(admin||ticket.owner_id===userId))tickets.push(ticketSummary(ticket));
+   if(tickets.length>=100)break;
+  }
+  return jsonNoStore({ok:true,admin,tickets});
+ }
+ if(parts.length===2&&req.method==="POST"){
+  const d=await readJson(req);
+  const category=d&&TICKET_CATEGORIES.includes(d.category)?d.category:null;
+  const title=cleanTicketText(d&&d.title,80);
+  const body=cleanTicketText(d&&d.body,2000);
+  if(!category||!title||!body)return jsonNoStore({ok:false,error:"invalid"},400);
+  if(!(await rateLimit(env,userId,"create",5,60*60*1000)))
+   return jsonNoStore({ok:false,error:"rate_limited"},429);
+  const ids=await ticketIndex(env);
+  let openMine=0;
+  for(const id of ids){
+   const old=await loadTicket(env,id);
+   if(old&&old.owner_id===userId&&old.status==="open")openMine++;
+  }
+  if(openMine>=5)return jsonNoStore({ok:false,error:"too_many_open"},429);
+  const now=Date.now();
+  const id=b64url(crypto.getRandomValues(new Uint8Array(12)));
+  const name=cleanText(session.user.global_name||session.user.username,64)||"Discord 使用者";
+  const ticket={id,category,title,status:"open",owner_id:userId,owner_name:name,
+   created_at:now,updated_at:now,
+   messages:[{author_id:userId,author_name:name,admin:false,body,created_at:now}]};
+  await saveTicket(env,ticket);
+  await env.STATS.put(TICKET_INDEX_KEY,JSON.stringify([id,...ids.filter(x=>x!==id)].slice(0,TICKET_INDEX_MAX)));
+  return jsonNoStore({ok:true,ticket:ticketDetail(ticket)},201);
+ }
+ if(parts.length>=3){
+  const ticket=await loadTicket(env,parts[2]);
+  if(!ticket||(!admin&&ticket.owner_id!==userId))
+   return jsonNoStore({ok:false,error:"not_found"},404);
+  if(parts.length===3&&req.method==="GET")
+   return jsonNoStore({ok:true,admin,ticket:ticketDetail(ticket)});
+  if(parts.length===4&&parts[3]==="reply"&&req.method==="POST"){
+   if(ticket.status!=="open")return jsonNoStore({ok:false,error:"closed"},409);
+   if(ticket.messages.length>=TICKET_MESSAGES_MAX)
+    return jsonNoStore({ok:false,error:"message_limit"},409);
+   const d=await readJson(req);
+   const body=cleanTicketText(d&&d.body,2000);
+   if(!body)return jsonNoStore({ok:false,error:"invalid"},400);
+   if(!(await rateLimit(env,userId,"reply",30,60*60*1000)))
+    return jsonNoStore({ok:false,error:"rate_limited"},429);
+   const now=Date.now();
+   const name=cleanText(session.user.global_name||session.user.username,64)||"Discord 使用者";
+   ticket.messages.push({author_id:userId,author_name:name,admin,body,created_at:now});
+   ticket.updated_at=now;
+   await saveTicket(env,ticket);
+   return jsonNoStore({ok:true,ticket:ticketDetail(ticket)});
+  }
+  if(parts.length===4&&parts[3]==="close"&&req.method==="POST"){
+   if(ticket.status!=="open")return jsonNoStore({ok:true,ticket:ticketDetail(ticket)});
+   ticket.status="closed";
+   ticket.updated_at=Date.now();
+   await saveTicket(env,ticket);
+   return jsonNoStore({ok:true,ticket:ticketDetail(ticket)});
+  }
+ }
+ return jsonNoStore({ok:false,error:"not_found"},404);
+}
+
 export default{
  async fetch(req,env){
   const u=new URL(req.url);
   if(u.pathname.startsWith("/auth/"))return handleAuth(req,env,u);
-  if((u.pathname==="/dashboard"||u.pathname==="/settings"||u.pathname==="/commands")&&req.method==="GET"){
+  if((u.pathname==="/dashboard"||u.pathname==="/settings"||u.pathname==="/commands"||u.pathname==="/support")&&req.method==="GET"){
    return env.ASSETS.fetch(new Request(new URL("/",u.origin),req));
   }
+  if(u.pathname==="/api/tickets"||u.pathname.startsWith("/api/tickets/"))return handleTickets(req,env,u);
   if(u.pathname==="/api/stats"&&req.method==="GET"){
    const vals=await Promise.all(BOTS.map(b=>env.STATS.get(b,"json")));
    const out={};BOTS.forEach((b,i)=>out[b]=vals[i]||null);
