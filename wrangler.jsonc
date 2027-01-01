@@ -1,1 +1,1 @@
-{"assets":{"directory":"."},"compatibility_date":"2027-01-01","name":"aegisx"}
+{"name":"aegisx","main":"worker.js","compatibility_date":"2027-01-01","assets":{"directory":".","binding":"ASSETS"},"kv_namespaces":[{"binding":"STATS","id":"057a628468e6496aa60b0515d87dddff"}]}

@@ -434,7 +434,9 @@ html.nav-scrolling *,html.nav-scrolling *::before,html.nav-scrolling *::after{an
       <a href="#compare" data-zone="compare">03 功能矩陣</a>
       <a href="#features" data-zone="features">04 為什麼三台</a>
       <a href="#demo" data-zone="demo">05 警告示範</a>
-      <a href="#faq" data-zone="faq">06 常見問題</a>
+      <a href="#data" data-zone="data"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="drawer-txt"><b>數據中心</b><span>07 · DATA</span></span></a>
+    <a href="#faq" data-zone="faq">06 常見問題</a>
+      <a href="#data" data-zone="data">07 數據中心</a>
     </nav>
   </div>
 </header>
@@ -628,6 +630,13 @@ html.nav-scrolling *,html.nav-scrolling *::before,html.nav-scrolling *::after{an
       </div>
     </div>
   </section>
+  <section id="data" tabindex="-1"><div class="wrap">
+    <div class="zone-label"><span>07</span>數據中心區</div>
+    <div class="sec-head"><span class="sec-no">07</span><h2>機器人數據中心</h2></div>
+    <p class="sec-sub">真實數據，由三台機器人每分鐘回報。還沒接上的顯示「待接上」，不放假數字。</p>
+    <div class="tiles" id="dataTiles"></div>
+    <p class="sec-sub" id="dataUpdated">讀取中…</p>
+  </div></section>
 </main>
 
 <footer>
@@ -653,6 +662,7 @@ html.nav-scrolling *,html.nav-scrolling *::before,html.nav-scrolling *::after{an
     <a href="#compare" data-zone="compare"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15.5 4.5v15"/></svg></span><span class="drawer-txt"><b>功能矩陣</b><span>03 · MATRIX</span></span></a>
     <a href="#features" data-zone="features"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l7 2.6v5.4c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6.1z"/><path d="M9.2 12l2 2 3.6-3.8"/></svg></span><span class="drawer-txt"><b>為什麼三台</b><span>04 · WHY THREE</span></span></a>
     <a href="#demo" data-zone="demo"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.8 20h18.4z"/><path d="M12 10v4.2M12 17.2h.01"/></svg></span><span class="drawer-txt"><b>警告示範</b><span>05 · DEMO</span></span></a>
+    <a href="#data" data-zone="data"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="drawer-txt"><b>數據中心</b><span>07 · DATA</span></span></a>
     <a href="#faq" data-zone="faq"><span class="drawer-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4A2.6 2.6 0 1 1 12 12.4V14M12 17h.01"/></svg></span><span class="drawer-txt"><b>常見問題</b><span>06 · FAQ</span></span></a>
   </nav>
   <div class="drawer-foot"><span class="mono">AEGISX</span><br>kawaii · Atlantis · Mochi</div>
@@ -805,7 +815,7 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
     var zoneIO2=new IntersectionObserver(function(entries){
       entries.forEach(function(e){ if(e.isIntersecting) setActive(e.target.id); });
     },{rootMargin:"-38% 0px -52% 0px"});
-    ["overview","bots","compare","features","demo","faq"].forEach(function(id){
+    ["overview","bots","compare","features","demo","faq","data"].forEach(function(id){
       var el=document.getElementById(id); if(el) zoneIO2.observe(el);
     });
   }
@@ -979,6 +989,25 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   document.addEventListener("keydown",function(e){
     if(e.key==="Escape" && isOpen()) closeDrawer(false);
   });
+})();
+</script>
+<script>
+(function(){
+ var names={kawaii:"kawaii",atlantis:"Atlantis",mochi:"Mochi"};
+ function fmt(sec){if(!sec)return"—";var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return (d?d+"天 ":"")+h+"小時 "+m+"分";}
+ function render(data){
+  var html="",latest=0;
+  Object.keys(names).forEach(function(k){
+   var d=data&&data[k];
+   if(d&&d.updated_at>latest)latest=d.updated_at;
+   var fresh=d&&(Date.now()-d.updated_at<180000);
+   html+='<article class="tile"><h3>'+names[k]+'</h3><p>'+(d?(fresh?"● 在線":"● 離線／未回報"):"○ 待接上")+'</p><p>運行時間：'+(d?fmt(d.uptime_secs):"—")+'</p><p>伺服器數：'+(d?d.guilds:"—")+'</p><p>警告數：'+(d?d.warnings:"—")+'</p></article>';
+  });
+  document.getElementById("dataTiles").innerHTML=html;
+  document.getElementById("dataUpdated").textContent=latest?("最後更新："+new Date(latest).toLocaleString("zh-TW")):"尚未收到機器人回報";
+ }
+ function load(){fetch("/api/stats",{cache:"no-store"}).then(function(r){return r.json();}).then(render).catch(function(){render(null);});}
+ load();setInterval(load,60000);
 })();
 </script>
 </body>
