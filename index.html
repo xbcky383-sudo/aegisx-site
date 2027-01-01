@@ -633,7 +633,7 @@ html.nav-scrolling *,html.nav-scrolling *::before,html.nav-scrolling *::after{an
   <section id="data" tabindex="-1"><div class="wrap">
     <div class="zone-label"><span>07</span>數據中心區</div>
     <div class="sec-head"><span class="sec-no">07</span><h2>機器人數據中心</h2></div>
-    <p class="sec-sub">真實數據，由三台機器人每分鐘回報。還沒接上的顯示「待接上」，不放假數字。</p>
+    <p class="sec-sub">真實數據，接上的機器人每 5 分鐘回報。還沒接上的顯示「待接上」，不放假數字。</p>
     <div class="tiles" id="dataTiles"></div>
     <p class="sec-sub" id="dataUpdated">讀取中…</p>
   </div></section>
@@ -1000,13 +1000,13 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   Object.keys(names).forEach(function(k){
    var d=data&&data[k];
    if(d&&d.updated_at>latest)latest=d.updated_at;
-   var fresh=d&&(Date.now()-d.updated_at<180000);
-   html+='<article class="tile"><h3>'+names[k]+'</h3><p>'+(d?(fresh?"● 在線":"● 離線／未回報"):"○ 待接上")+'</p><p>運行時間：'+(d?fmt(d.uptime_secs):"—")+'</p><p>伺服器數：'+(d?d.guilds:"—")+'</p><p>警告數：'+(d?d.warnings:"—")+'</p></article>';
+   var fresh=d&&d.online&&(Date.now()-d.updated_at<660000);
+   html+='<article class="tile"><h3>'+names[k]+'</h3><p>'+(d?(fresh?"● 在線":"● 離線／未回報"):"○ 待接上")+'</p><p>運行時間：'+(d?fmt(d.uptime_secs):"—")+'</p><p>伺服器數：'+(d?d.guilds:"—")+'</p><p>警告數：'+(d&&d.warnings!=null?d.warnings:"—")+'</p><p>最後回報：'+(d?new Date(d.updated_at).toLocaleTimeString("zh-TW"):"—")+'</p></article>';
   });
   document.getElementById("dataTiles").innerHTML=html;
   document.getElementById("dataUpdated").textContent=latest?("最後更新："+new Date(latest).toLocaleString("zh-TW")):"尚未收到機器人回報";
  }
- function load(){fetch("/api/stats",{cache:"no-store"}).then(function(r){return r.json();}).then(render).catch(function(){render(null);});}
+ function load(){fetch("/api/stats").then(function(r){if(!r.ok)throw 0;return r.json();}).then(render).catch(function(){document.getElementById("dataUpdated").textContent="讀取失敗，顯示上次數據";});}
  load();setInterval(load,60000);
 })();
 </script>
