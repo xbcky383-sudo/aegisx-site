@@ -469,7 +469,7 @@ body.support-mode main>section#support{display:block;padding-top:24px;padding-bo
 .support-list{display:grid;gap:12px;margin-top:16px}
 .support-ticket{width:100%;text-align:left;border:1px solid var(--line);border-radius:16px;background:var(--recess);color:var(--ink);padding:16px;cursor:pointer;font-family:var(--sans)}
 .support-ticket:hover,.support-ticket.active{border-color:rgba(168,195,174,.45)}
-.support-ticket b{display:block;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.support-ticket b{display:block;font-size:16px;line-height:1.5;overflow-wrap:anywhere}.support-ticket-top{display:flex;gap:12px;align-items:center}.support-ava{width:42px;height:42px;border-radius:50%;flex:0 0 42px;object-fit:cover;background:var(--recess);display:grid;place-items:center;font-weight:700}.support-ticket-main{min-width:0;flex:1}.support-owner{font-size:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.support-wait{color:#e8c39a!important;border-color:rgba(232,195,154,.45)!important}.support-filters{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.support-filters select{flex:1;min-width:140px;border:1px solid var(--line);border-radius:12px;background:var(--recess);color:var(--ink);padding:10px 12px;font-family:var(--sans)}.support-closed-banner{border:1px solid rgba(168,195,174,.4);border-radius:14px;padding:12px 14px;margin-top:14px;color:var(--accent)}
 .support-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;color:var(--ink3);font-size:13px;line-height:1.6}
 .support-pill{border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--accent)}
 .support-messages{display:grid;gap:12px;margin-top:16px}
@@ -1130,6 +1130,7 @@ html.no-anim .cmd-demo.play .cmd-step{animation:none!important;opacity:1!importa
     </div>
     <div class="dash-card" id="supportListCard" hidden>
       <h3 id="supportListTitle">我的客服單</h3>
+      <div class="support-filters" id="supportFilters" hidden><select id="supportStatusFilter" aria-label="狀態篩選"><option value="all">全部狀態</option><option value="open">處理中</option><option value="closed">已關閉</option><option value="waiting">待回覆</option></select><select id="supportCategoryFilter" aria-label="分類篩選"><option value="all">全部分類</option><option value="general">一般問題</option><option value="kawaii">kawaii</option><option value="atlantis">Atlantis</option><option value="mochi">Mochi</option><option value="account">帳號與登入</option><option value="other">其他</option></select></div>
       <div class="support-list" id="supportList"></div>
     </div>
     <div class="dash-card" id="supportDetailCard" hidden>
@@ -1972,7 +1973,7 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
  var cats={general:"一般問題",kawaii:"kawaii",atlantis:"Atlantis",mochi:"Mochi",account:"帳號與登入",other:"其他"};
  var authTitle=document.getElementById("supportAuthTitle"),authText=document.getElementById("supportAuthText"),authBody=document.getElementById("supportAuthBody");
  var createCard=document.getElementById("supportCreateCard"),listCard=document.getElementById("supportListCard"),detailCard=document.getElementById("supportDetailCard");
- var listBox=document.getElementById("supportList"),currentId=null,isAdmin=false;
+ var listBox=document.getElementById("supportList"),currentId=null,isAdmin=false,allTickets=[],currentTicket=null;
  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
  function fmt(ts){try{return new Date(ts).toLocaleString("zh-TW",{hour12:false});}catch(e){return "";}}
  function api(path,opts){
@@ -1996,19 +1997,34 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   var m=el("div","support-meta");
   m.appendChild(el("span","support-pill",cats[ticket.category]||ticket.category));
   m.appendChild(el("span","support-pill",ticket.status==="open"?"處理中":"已關閉"));
-  if(isAdmin)m.appendChild(el("span",null,"開單者")); 
-  if(isAdmin)m.appendChild(el("span",null,ticket.owner_name||""));
+  if(ticket.status==="open"&&ticket.waiting_reply)m.appendChild(el("span","support-pill support-wait","待回覆"));
   m.appendChild(el("span",null,"更新"));m.appendChild(el("span",null,fmt(ticket.updated_at)));
   m.appendChild(el("span",null,String(ticket.message_count||0)));m.appendChild(el("span",null,"則訊息"));
   return m;
  }
- function renderList(tickets){
+ function avatar(ticket){
+  if(ticket.owner_avatar&&/^\d+$/.test(ticket.owner_id||"")&&/^[A-Za-z0-9_]+$/.test(ticket.owner_avatar)){
+   var img=document.createElement("img");img.className="support-ava";img.alt="";img.loading="lazy";
+   img.src="https://cdn.discordapp.com/avatars/"+ticket.owner_id+"/"+ticket.owner_avatar+".png?size=96";return img;
+  }
+  return el("span","support-ava",(ticket.owner_name||"?").slice(0,1).toUpperCase());
+ }
+ function renderList(){
+  var sf=document.getElementById("supportStatusFilter"),cf=document.getElementById("supportCategoryFilter");
+  document.getElementById("supportFilters").hidden=!isAdmin;
+  var tickets=allTickets.slice().sort(function(a,b){return (b.updated_at||0)-(a.updated_at||0);});
+  if(isAdmin&&sf&&sf.value!=="all")tickets=tickets.filter(function(x){return sf.value==="waiting"?(x.status==="open"&&x.waiting_reply):x.status===sf.value;});
+  if(isAdmin&&cf&&cf.value!=="all")tickets=tickets.filter(function(x){return x.category===cf.value;});
   listBox.replaceChildren();
   document.getElementById("supportListTitle").textContent=isAdmin?"全部客服單":"我的客服單";
   if(!tickets.length){listBox.appendChild(el("p",null,"目前沒有客服單。"));return;}
   tickets.forEach(function(ticket){
    var b=el("button","support-ticket"+(ticket.id===currentId?" active":""));b.type="button";
-   b.appendChild(el("b",null,ticket.title));b.appendChild(meta(ticket));
+   var top=el("span","support-ticket-top");top.appendChild(avatar(ticket));
+   var main=el("span","support-ticket-main");
+   main.appendChild(el("span","support-owner",ticket.owner_name||"Discord 使用者"));
+   main.appendChild(el("b",null,ticket.title));main.appendChild(meta(ticket));
+   top.appendChild(main);b.appendChild(top);
    b.addEventListener("click",function(){busy(b,true);loadDetail(ticket.id).then(function(){busy(b,false);});});
    listBox.appendChild(b);
   });
@@ -2016,11 +2032,11 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
  function loadList(){
   return api("/api/tickets").then(function(res){
    if(!res.data||!res.data.ok)throw 0;
-   isAdmin=!!res.data.admin;renderList(res.data.tickets||[]);
+   isAdmin=!!res.data.admin;allTickets=res.data.tickets||[];renderList();
   }).catch(function(){listBox.replaceChildren(el("p",null,"讀取客服單失敗，請稍後再試。"));});
  }
  function renderDetail(ticket,scroll){
-  currentId=ticket.id;detailCard.hidden=false;
+  currentId=ticket.id;currentTicket=ticket;detailCard.hidden=false;
   document.getElementById("supportDetailTitle").textContent=ticket.title;
   var metaBox=document.getElementById("supportDetailMeta");metaBox.replaceChildren();
   var m=meta(ticket);while(m.firstChild)metaBox.appendChild(m.firstChild);
@@ -2035,9 +2051,9 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
    box.appendChild(card);
   });
   var closed=ticket.status!=="open";
-  document.getElementById("supportReply").disabled=closed;
-  document.getElementById("supportReplyBtn").disabled=closed;
-  document.getElementById("supportCloseBtn").disabled=closed;
+  document.getElementById("supportReplyForm").hidden=closed;
+  var oldBanner=document.getElementById("supportClosedBanner");if(oldBanner)oldBanner.remove();
+  if(closed){var banner=el("div","support-closed-banner","這張客服單已關閉。");banner.id="supportClosedBanner";detailCard.appendChild(banner);}
   document.getElementById("supportDetailStatus").textContent=closed?"這張客服單已關閉。":"";
   if(scroll!==false)detailCard.scrollIntoView({behavior:"smooth",block:"start"});
  }
@@ -2092,9 +2108,14 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   post("/api/tickets/"+encodeURIComponent(currentId)+"/close",{}).then(function(res){
    busy(btn,false);
    if(!res.data||!res.data.ok){setStatus(status,errText(res),"err");return;}
-   renderDetail(res.data.ticket,false);setStatus(status,"已關閉這張客服單。","ok");loadList();
+   var closedTicket=res.data.ticket;closedTicket.status="closed";closedTicket.waiting_reply=false;
+   allTickets=allTickets.map(function(x){return x.id===closedTicket.id?Object.assign({},x,closedTicket):x;});
+   renderDetail(closedTicket,false);renderList();setStatus(status,"已關閉這張客服單。","ok");
+   detailCard.scrollIntoView({behavior:"smooth",block:"start"});
   }).catch(function(){busy(btn,false);setStatus(status,"送出失敗，請檢查網路後再試。","err");});
  });
+ document.getElementById("supportStatusFilter").addEventListener("change",renderList);
+ document.getElementById("supportCategoryFilter").addEventListener("change",renderList);
  api("/auth/me").then(function(res){
   var data=res.data;
   if(!data||data.configured===false){showLogin(false);return;}

@@ -198,9 +198,13 @@ async function loadTicket(env,id){
  return ticket;
 }
 function ticketSummary(ticket){
+ const last=ticket.messages[ticket.messages.length-1]||{};
  return {id:ticket.id,category:ticket.category,title:ticket.title,status:ticket.status,
-  owner_id:ticket.owner_id,owner_name:ticket.owner_name,created_at:ticket.created_at,
-  updated_at:ticket.updated_at,message_count:ticket.messages.length};
+  owner_id:ticket.owner_id,owner_name:ticket.owner_name,owner_username:ticket.owner_username||null,
+  owner_avatar:ticket.owner_avatar||null,created_at:ticket.created_at,
+  updated_at:ticket.updated_at,message_count:ticket.messages.length,
+  last_author_name:last.author_name||null,last_admin:!!last.admin,
+  waiting_reply:ticket.status==="open"&&!last.admin};
 }
 function ticketDetail(ticket){return {...ticketSummary(ticket),messages:ticket.messages};}
 async function rateLimit(env,userId,action,limit,windowMs){
@@ -229,7 +233,7 @@ async function handleTickets(req,env,u){
    if(ticket&&(admin||ticket.owner_id===userId))tickets.push(ticketSummary(ticket));
    if(tickets.length>=100)break;
   }
-  return jsonNoStore({ok:true,admin,tickets});
+  tickets.sort((a,b)=>(b.updated_at||0)-(a.updated_at||0));return jsonNoStore({ok:true,admin,tickets});
  }
  if(parts.length===2&&req.method==="POST"){
   const d=await readJson(req);
@@ -249,7 +253,7 @@ async function handleTickets(req,env,u){
   const now=Date.now();
   const id=b64url(crypto.getRandomValues(new Uint8Array(12)));
   const name=cleanText(session.user.global_name||session.user.username,64)||"Discord 使用者";
-  const ticket={id,category,title,status:"open",owner_id:userId,owner_name:name,
+  const ticket={id,category,title,status:"open",owner_id:userId,owner_name:name,owner_username:cleanText(session.user.username,64)||null,owner_avatar:cleanHash(session.user.avatar),
    created_at:now,updated_at:now,
    messages:[{author_id:userId,author_name:name,admin:false,body,created_at:now}]};
   await saveTicket(env,ticket);
