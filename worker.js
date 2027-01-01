@@ -224,7 +224,7 @@ async function handleTickets(req,env,u){
  if(!userId)return jsonNoStore({ok:false,error:"unauthorized"},401);
  const admin=isAdmin(env,userId);
  if(req.method!=="GET"&&!sameOrigin(req,u))return jsonNoStore({ok:false,error:"bad_origin"},403);
- const parts=u.pathname.split("/").filter(Boolean); // api,tickets[,id[,reply|close]]
+ const parts=u.pathname.split("/").filter(Boolean); // api,tickets[,id[,reply|close|delete]]
  if(parts.length===2&&req.method==="GET"){
   const ids=await ticketIndex(env);
   const tickets=[];
@@ -281,6 +281,12 @@ async function handleTickets(req,env,u){
    ticket.updated_at=now;
    await saveTicket(env,ticket);
    return jsonNoStore({ok:true,ticket:ticketDetail(ticket)});
+  }
+  if((parts.length===4&&parts[3]==="delete"&&req.method==="POST")||(parts.length===3&&req.method==="DELETE")){
+   const ids=await ticketIndex(env);
+   await env.STATS.delete("ticket:"+ticket.id);
+   await env.STATS.put(TICKET_INDEX_KEY,JSON.stringify(ids.filter(x=>x!==ticket.id)));
+   return jsonNoStore({ok:true,deleted:ticket.id});
   }
   if(parts.length===4&&parts[3]==="close"&&req.method==="POST"){
    if(ticket.status!=="open")return jsonNoStore({ok:true,ticket:ticketDetail(ticket)});
