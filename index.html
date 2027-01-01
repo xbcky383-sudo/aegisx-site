@@ -378,7 +378,7 @@ h1 .ch:nth-child(6){animation-delay:.35s}
 .flow .node:nth-child(3) .ring::after{animation-delay:.8s}.flow .node:nth-child(5) .ring::after{animation-delay:1.6s}
 /* 抽屜：滑入滑出放慢一點看得見，遮罩改半透明淡入（原本全黑蓋滿像沒動畫）。
    點分類仍走原本的即時關閉＋跳頁，這裡只影響三條線開關與手動關閉。 */
-.drawer-backdrop{background:rgba(3,4,5,.66);transition:opacity 300ms cubic-bezier(.32,.72,0,1),visibility 0s linear 300ms}
+.drawer-backdrop{background:#030405;transition:opacity 300ms cubic-bezier(.32,.72,0,1),visibility 0s linear 300ms}
 .drawer-backdrop.open{visibility:visible;transition:opacity 300ms cubic-bezier(.32,.72,0,1),visibility 0s}
 .drawer{transition:transform 340ms cubic-bezier(.22,1,.36,1),visibility 0s linear 340ms}
 .drawer.open{transition:transform 340ms cubic-bezier(.22,1,.36,1),visibility 0s}
@@ -926,14 +926,15 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
     closeDrawer(false);
     if(link.blur) link.blur();
     markActive(link);
-    var ok=false;
-    try{
-      ok=jumpTo(link,function(){
-        markActive(link);
-        if(link.getAttribute("data-zone")==="demo") playDemo();
-      });
-    }catch(err){ ok=false; }
-    return ok;
+    setTimeout(function(){
+      try{
+        jumpTo(link,function(){
+          markActive(link);
+          if(link.getAttribute("data-zone")==="demo") playDemo();
+        });
+      }catch(err){ location.hash=link.getAttribute("href"); }
+    },260);
+    return true;
   }
   var links=drawer.querySelectorAll(".drawer-nav a");
   for(var i=0;i<links.length;i++){
