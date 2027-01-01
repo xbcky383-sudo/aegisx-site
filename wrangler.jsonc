@@ -1,1 +1,18 @@
-{"name":"aegisx","main":"worker.js","compatibility_date":"2027-01-01","assets":{"directory":".","binding":"ASSETS"},"kv_namespaces":[{"binding":"STATS","id":"057a628468e6496aa60b0515d87dddff"}]}
+{
+  "name": "aegisx",
+  "main": "worker.js",
+  "compatibility_date": "2027-01-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "STATS",
+      "id": "057a628468e6496aa60b0515d87dddff"
+    }
+  ],
+  "vars": {
+    "DISCORD_CLIENT_ID": "1588525066696790099"
+  }
+}
