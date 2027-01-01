@@ -105,7 +105,6 @@ h1 .ch:nth-child(1){font-weight:800}h1 .ch:nth-child(2){font-weight:300}h1 .ch:n
 .st span{margin-left:auto;font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--ink3);text-align:right}
 .marquee{border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);overflow:hidden;contain:layout paint style;padding:18px 0;white-space:nowrap}
 .mq-track{display:inline-flex;animation:mq 26s linear infinite}
-.marquee:hover .mq-track{animation-play-state:paused}
 .mq-track span{font-size:clamp(28px,5vw,44px);font-weight:300;letter-spacing:-.02em;padding-right:48px;color:transparent;-webkit-text-stroke:1px rgba(244,242,236,.30)}
 .mq-track span.fill{color:var(--ink);font-weight:800;-webkit-text-stroke:0}
 @keyframes mq{to{transform:translate3d(-50%,0,0)}}
@@ -428,6 +427,8 @@ h1 .ch:nth-child(6){animation-delay:.35s}
 /* 跳區捲動期間：暫停所有裝飾動畫（呼吸點/跑馬燈/光暈/流程線），
    GPU 只做捲動合成與抽屜滑出，不跟背景特效搶幀。抽屜/遮罩是 transition，不受影響。 */
 html.nav-scrolling *,html.nav-scrolling *::before,html.nav-scrolling *::after{animation-play-state:paused!important}
+/* 跑馬大字一直跑：點擊/hover/touch/離屏/跳區都不暫停（reduced-motion 與設定關閉動畫除外） */
+html:not(.no-anim) .mq-track{animation-play-state:running!important}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
