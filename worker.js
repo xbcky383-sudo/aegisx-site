@@ -438,12 +438,13 @@ async function route(req,env,u,ctx){
     if(hit)return hit;
    }
    const vals=await Promise.all(BOTS.map(b=>env.STATS.get(b,"json")));
-   const num=v=>Number.isFinite(Number(v))?Math.max(0,Math.floor(Number(v))):0;
+   const num=v=>v==null||typeof v==="boolean"||(typeof v==="string"&&!v.trim())||!Number.isFinite(Number(v))?null:Math.max(0,Math.floor(Number(v)));
+   const pick=(a,b)=>{const x=num(a),y=num(b);if(x==null)return y;if(y==null)return x;return x===0&&y>0?y:x;};
    const out={};
    BOTS.forEach((b,i)=>{
     const d=vals[i];
-    out[b]=d?{online:!!d.online,uptime_secs:d.uptime_secs==null?null:num(d.uptime_secs),guilds:d.guilds==null?null:num(d.guilds),
-     warnings:d.warnings==null?null:num(d.warnings),updated_at:num(d.updated_at)}:null;
+    out[b]=d?{online:!!d.online,uptime_secs:pick(d.uptime_secs,d.uptime_s),guilds:pick(d.guilds,d.guild_count),
+     warnings:pick(d.warnings,d.warning_count),updated_at:num(d.updated_at)??0}:null;
    });
    const res=Response.json(out,{headers:{"cache-control":"public, max-age=30, s-maxage=30, stale-while-revalidate=60"}});
    if(cache&&ctx&&ctx.waitUntil)ctx.waitUntil(cache.put(cacheKey,res.clone()).catch(()=>{}));
@@ -462,8 +463,11 @@ async function route(req,env,u,ctx){
    }
    const old=await env.STATS.get(d.bot,"json");
    if(old&&Date.now()-old.updated_at<240000)return Response.json({ok:true,throttled:true});
-   const num=(v,max)=>v==null||!Number.isFinite(Number(v))?null:Math.min(max,Math.max(0,Math.floor(Number(v))));
-   const clean={online:!!d.online,uptime_secs:num(d.uptime_secs??d.uptime_s,315360000),guilds:num(d.guilds??d.guild_count,10000000),warnings:num(d.warnings??d.warning_count,100000000),updated_at:Date.now()};
+   const num=(v,max)=>v==null||typeof v==="boolean"||(typeof v==="string"&&!v.trim())||!Number.isFinite(Number(v))?null:Math.min(max,Math.max(0,Math.floor(Number(v))));
+   // Canonical + legacy alias are the same metric: a 0/empty placeholder in
+   // one must not overwrite a real positive value in the other.
+   const pick=(a,b,max)=>{const x=num(a,max),y=num(b,max);if(x==null)return y;if(y==null)return x;return x===0&&y>0?y:x;};
+   const clean={online:!!d.online,uptime_secs:pick(d.uptime_secs,d.uptime_s,315360000),guilds:pick(d.guilds,d.guild_count,10000000),warnings:pick(d.warnings,d.warning_count,100000000),updated_at:Date.now()};
    await env.STATS.put(d.bot,JSON.stringify(clean));
    return Response.json({ok:true});
   }
