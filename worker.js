@@ -442,7 +442,7 @@ async function route(req,env,u,ctx){
    const out={};
    BOTS.forEach((b,i)=>{
     const d=vals[i];
-    out[b]=d?{online:!!d.online,uptime_secs:num(d.uptime_secs),guilds:num(d.guilds),
+    out[b]=d?{online:!!d.online,uptime_secs:d.uptime_secs==null?null:num(d.uptime_secs),guilds:d.guilds==null?null:num(d.guilds),
      warnings:d.warnings==null?null:num(d.warnings),updated_at:num(d.updated_at)}:null;
    });
    const res=Response.json(out,{headers:{"cache-control":"public, max-age=30, s-maxage=30, stale-while-revalidate=60"}});
@@ -462,8 +462,8 @@ async function route(req,env,u,ctx){
    }
    const old=await env.STATS.get(d.bot,"json");
    if(old&&Date.now()-old.updated_at<240000)return Response.json({ok:true,throttled:true});
-   const num=(v,max)=>Number.isFinite(Number(v))?Math.min(max,Math.max(0,Math.floor(Number(v)))):0;
-   const clean={online:!!d.online,uptime_secs:num(d.uptime_secs,315360000),guilds:num(d.guilds,10000000),warnings:d.warnings==null?null:num(d.warnings,100000000),updated_at:Date.now()};
+   const num=(v,max)=>v==null||!Number.isFinite(Number(v))?null:Math.min(max,Math.max(0,Math.floor(Number(v))));
+   const clean={online:!!d.online,uptime_secs:num(d.uptime_secs??d.uptime_s,315360000),guilds:num(d.guilds??d.guild_count,10000000),warnings:num(d.warnings??d.warning_count,100000000),updated_at:Date.now()};
    await env.STATS.put(d.bot,JSON.stringify(clean));
    return Response.json({ok:true});
   }
