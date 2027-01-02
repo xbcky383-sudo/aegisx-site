@@ -2917,14 +2917,14 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   timer=null;
   if(done||!visible||document.hidden) return;
   if(animOff()){finish();return;}
-  var data=BOTS[current], budget=5, delay=16+Math.random()*8;
+  var data=BOTS[current], budget=1, delay=13+Math.random()*17;
   while(budget-->0){
    var segs=data._segs[li], seg=segs[si];
    ci++; segEls[li][si].textContent=seg[0].slice(0,ci);
    if(ci>=seg[0].length){
     si++; ci=0;
     if(si>=segs.length){
-     li++; si=0; delay=55;
+     li++; si=0; delay=150;
      if(li>=data.lines.length){finish();return;}
      markActive(); budget=0;
     }
