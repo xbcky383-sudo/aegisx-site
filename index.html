@@ -2180,7 +2180,7 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   for(var i=0;i<links.length;i++){var h=links[i].getAttribute("href");if(h&&h.length>1)links[i].setAttribute("href","/"+h);}
  }
  /* 共用 auth/me：後台/設定/客服同一份請求，10 秒逾時；首頁等不需要登入狀態的頁不打 */
- if(isDash||isSettings||isSupport){
+ if(isDash||isSettings||isSupport||document.getElementById("dashAuthTitle")){
   var _ac=("AbortController" in window)?new AbortController():null;
   var _at=_ac?setTimeout(function(){_ac.abort();},10000):null;
   window.AEGISX_AUTH_ME=fetch("/auth/me",{headers:{accept:"application/json"},signal:_ac?_ac.signal:undefined})
@@ -2331,7 +2331,7 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
  bindSwitch("dataAutoSwitch","aegisx-data-auto",function(on){
   if(window.AEGISX_DATA_AUTO)window.AEGISX_DATA_AUTO(on);
  });
- if(!window.AEGISX_AUTH_ME||!(isDash||isSettings))return;
+ if(!window.AEGISX_AUTH_ME)return;
  window.AEGISX_AUTH_ME.then(function(res){
   var data=res.data;
   showSetAccount(data);
@@ -2863,6 +2863,7 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   ]}
  };
  function tokenize(line){
+  if(Array.isArray(line))return line;
   var re=/(\/\/.*|#.*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(async|def|fn|await|if|elif|else|return|while|try|except|let|mut|match|not|and|or|is|True|False|None|true|false)\b|\b(\d+)\b|([A-Za-z_]\w*)(?=\s*\()|([{}()[\].,:;=!<>+\-*\&|]+)/g;
   var out=[],last=0,m;
   while((m=re.exec(line))!==null){
@@ -2874,243 +2875,6 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   if(last<line.length)out.push([line.slice(last),""]);
   return out.length?out:[[line,""]];
  }
- var current="kawaii";
- function playDemo(detail){
-  if(!detail)return;
-  var demo=detail.querySelector(".cmd-demo");
-  if(!demo)return;
-  demo.classList.remove("play");
-  void demo.offsetWidth;
-  demo.classList.add("play");
- }
- function closeRow(row){
-  row.classList.remove("open");
-  var head=row.querySelector(".cmd-head"),detail=row.querySelector(".cmd-detail");
-  if(head)head.setAttribute("aria-expanded","false");
-  if(detail){detail.hidden=true;var demo=detail.querySelector(".cmd-demo");if(demo)demo.classList.remove("play");}
- }
- function toggleRow(row){
-  var panel=row.closest("[data-cmd-panel]");
-  var wasOpen=row.classList.contains("open");
-  if(panel){var rows=panel.querySelectorAll(".cmd-row.open");for(var i=0;i<rows.length;i++)closeRow(rows[i]);}
-  if(wasOpen)return;
-  row.classList.add("open");
-  var head=row.querySelector(".cmd-head"),detail=row.querySelector(".cmd-detail");
-  if(head)head.setAttribute("aria-expanded","true");
-  if(detail){detail.hidden=false;playDemo(detail);}
-  var headTop=head?head.getBoundingClientRect().top:999;
-  if(headTop<70)row.scrollIntoView({block:"start"});
- }
- var heads=document.querySelectorAll(".cmd-head");
- for(var h=0;h<heads.length;h++)(function(head){
-  head.addEventListener("click",function(){toggleRow(head.closest(".cmd-row"));});
- })(heads[h]);
- var replays=document.querySelectorAll(".cmd-replay");
- for(var r=0;r<replays.length;r++)(function(btn){
-  btn.addEventListener("click",function(){playDemo(btn.closest(".cmd-detail"));});
- })(replays[r]);
- /* 離屏暫停示範動畫，回來繼續 */
- if("IntersectionObserver" in window){
-  var demoIO=new IntersectionObserver(function(entries){
-   entries.forEach(function(e){e.target.classList.toggle("is-offscreen",!e.isIntersecting);});
-  },{threshold:.05});
-  var demos=document.querySelectorAll(".cmd-demo");
-  for(var d=0;d<demos.length;d++)demoIO.observe(demos[d]);
- }
- function applyFilter(){
-  var q=search.value.trim().toLowerCase().replace(/^\/+/, "").replace(/[_-]+/g," ");
-  var tokens=q?q.split(/\s+/):[];
-  var panel=document.querySelector('[data-cmd-panel="'+current+'"]');
-  if(!panel)return;
-  var rows=panel.querySelectorAll(".cmd-row"),shown=0;
-  for(var i=0;i<rows.length;i++){
-   var hay=rows[i].getAttribute("data-search").toLowerCase().replace(/[_-]+/g," ");
-   var hit=true;for(var t=0;t<tokens.length;t++){if(hay.indexOf(tokens[t])<0){hit=false;break;}}
-   rows[i].hidden=!hit;
-   if(!hit&&rows[i].classList.contains("open"))closeRow(rows[i]);
-   if(hit)shown++;
-  }
-  var cats=panel.querySelectorAll(".cmd-cat");
-  for(var c=0;c<cats.length;c++){var any=false,n=cats[c].nextElementSibling;while(n&&!n.classList.contains("cmd-cat")){if(n.classList.contains("cmd-row")&&!n.hidden)any=true;n=n.nextElementSibling;}cats[c].hidden=!any;}
-  var empty=panel.querySelector(".cmd-empty");
-  if(empty){
-   empty.hidden=shown>0;
-   if(shown===0&&tokens.length){
-    empty.replaceChildren();
-    var msg=document.createElement("span");msg.textContent="找不到符合的指令";empty.appendChild(msg);
-    var others=[];
-    panels.forEach(function(p){
-     var bot=p.getAttribute("data-cmd-panel");if(bot===current)return;
-     var n=0;
-     p.querySelectorAll(".cmd-row").forEach(function(r){
-      var hay2=(r.getAttribute("data-search")||"").toLowerCase().replace(/[_-]+/g," ");
-      if(tokens.every(function(tk){return hay2.indexOf(tk)>=0;}))n++;
-     });
-     if(n)others.push({bot:bot,n:n});
-    });
-    if(others.length){
-     var wrap=document.createElement("span");wrap.className="cmd-other";
-     var lab=document.createElement("span");lab.textContent="其他機器人有符合的指令：";wrap.appendChild(lab);
-     others.forEach(function(o){
-      var b=document.createElement("button");b.type="button";
-      b.textContent=names[o.bot]+" ("+o.n+")";
-      b.addEventListener("click",function(){select(o.bot);});
-      wrap.appendChild(b);
-     });
-     empty.appendChild(wrap);
-    }
-   }
-  }
-  var clearBtn=document.getElementById("cmdClear");
-  if(clearBtn)clearBtn.classList.toggle("show",!!search.value);
-  var count=document.getElementById("cmdCount");
-  if(count)count.textContent=shown;
-  var botName=document.getElementById("cmdBotName");
-  if(botName)botName.textContent=names[current];
- }
- function select(bot){
-  current=bot;
-  for(var i=0;i<tabs.length;i++){
-   var on=tabs[i].getAttribute("data-cmd-tab")===bot;
-   tabs[i].classList.toggle("active",on);
-   tabs[i].setAttribute("aria-selected",on?"true":"false");
-  }
-  for(var j=0;j<panels.length;j++){
-   var show=panels[j].getAttribute("data-cmd-panel")===bot;
-   panels[j].hidden=!show;
-   if(!show){var open=panels[j].querySelectorAll(".cmd-row.open");for(var k=0;k<open.length;k++)closeRow(open[k]);}
-  }
-  applyFilter();
- }
- for(var i=0;i<tabs.length;i++)(function(t){
-  t.addEventListener("click",function(){select(t.getAttribute("data-cmd-tab"));});
- })(tabs[i]);
- search.addEventListener("input",applyFilter);
- var clearBtn2=document.getElementById("cmdClear");
- if(clearBtn2)clearBtn2.addEventListener("click",function(){
-  search.value="";applyFilter();search.focus();
- });
- applyFilter();
-})();
-</script>
-
-<script>
-/* 安裝步驟依序亮起：只在畫面內跑，尊重動畫開關與 reduced-motion */
-(function(){
- var box=document.getElementById("installSteps");if(!box)return;
- var steps=Array.prototype.slice.call(box.querySelectorAll("[data-install-step]"));if(!steps.length)return;
- var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- function animOff(){return reduced||document.documentElement.classList.contains("no-anim");}
- var idx=0,timer=null,visible=false,held=false,resumeTimer=null;
- function show(i){steps.forEach(function(el,j){el.classList.toggle("is-active",j===i);});}
- function stop(){if(timer){clearInterval(timer);timer=null;}}
- function start(){
-  stop();
-  if(animOff()||!visible||held){if(animOff()||!visible)steps.forEach(function(el){el.classList.remove("is-active");});return;}
-  show(idx);
-  timer=setInterval(function(){idx=(idx+1)%steps.length;show(idx);},1600);
- }
- if("IntersectionObserver" in window){
-  new IntersectionObserver(function(es){visible=es[0].isIntersecting;start();},{threshold:.25}).observe(box);
- }else{visible=true;start();}
- new MutationObserver(start).observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
- document.addEventListener("visibilitychange",function(){if(document.hidden)stop();else start();});
- /* 觸控/聚焦時暫停輪播，放開後等一下再續，避免手指下目標移位 */
- function hold(){held=true;stop();if(resumeTimer){clearTimeout(resumeTimer);resumeTimer=null;}}
- function release(){if(resumeTimer)clearTimeout(resumeTimer);
-  resumeTimer=setTimeout(function(){held=false;start();},2500);}
- box.addEventListener("pointerdown",hold,{passive:true});
- box.addEventListener("touchstart",hold,{passive:true});
- box.addEventListener("pointerup",release,{passive:true});
- box.addEventListener("pointercancel",release,{passive:true});
- box.addEventListener("touchend",release,{passive:true});
- box.addEventListener("focusin",hold);
- box.addEventListener("focusout",release);
-})();
-</script>
-
-<script>
-(function(){
- if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
- function animOff(){return document.documentElement.classList.contains("no-anim");}
- var fine=window.matchMedia&&matchMedia("(hover: hover) and (pointer: fine)").matches;
- var raf=0,pending=null;
- function apply(){
-  raf=0;if(!pending)return;var t=pending;pending=null;
-  var el=t.el,r=t.rect,px=(t.x-r.left)/r.width-.5,py=(t.y-r.top)/r.height-.5;
-  el.style.transform="perspective(900px) rotateX("+(-py*3).toFixed(2)+"deg) rotateY("+(px*3).toFixed(2)+"deg) translate3d(0,-2px,0)";
-  el.style.setProperty("--gx",(px*r.width*.6)+"px");el.style.setProperty("--gy",(py*r.height*.6)+"px");
- }
- function queue(t){pending=t;if(!raf)raf=requestAnimationFrame(apply);}
- if(fine){
-  document.querySelectorAll(".tile,.feat,.install-step").forEach(function(el){
-   var rect=null;
-   el.addEventListener("pointerenter",function(e){if(animOff()||(e.pointerType!=="mouse"&&e.pointerType!=="pen"))return;rect=el.getBoundingClientRect();el.classList.add("tilting");el.style.transition="transform 120ms ease-out";},{passive:true});
-   el.addEventListener("pointermove",function(e){if(animOff()||!rect||(e.pointerType!=="mouse"&&e.pointerType!=="pen"))return;queue({el:el,rect:rect,x:e.clientX,y:e.clientY});},{passive:true});
-   el.addEventListener("pointerleave",function(){rect=null;el.classList.remove("tilting");el.style.transition="transform 320ms ease";el.style.transform="";},{passive:true});
-  });
- }
- var counts=document.querySelectorAll(".count[data-to]");
- if(counts.length&&"IntersectionObserver" in window){
-  var io=new IntersectionObserver(function(es){es.forEach(function(en){
-   if(!en.isIntersecting)return;io.unobserve(en.target);
-   var el=en.target,to=+el.getAttribute("data-to")||0,t0=performance.now(),dur=700;
-   if(animOff()){el.textContent=to;return;}
-   function step(t){if(animOff()){el.textContent=to;return;}var k=Math.min(1,(t-t0)/dur);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1&&!document.hidden)requestAnimationFrame(step);else el.textContent=to;}
-   el.textContent="0";requestAnimationFrame(step);
-  });},{threshold:.4});
-  counts.forEach(function(el){io.observe(el);});
- }
- document.addEventListener("visibilitychange",function(){if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0;pending=null;}});
- new MutationObserver(function(){
-  if(!animOff())return;
-  if(raf){cancelAnimationFrame(raf);raf=0;pending=null;}
-  document.querySelectorAll(".tilting").forEach(function(el){
-   el.classList.remove("tilting");el.style.transform="";el.style.transition="";
-  });
- }).observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
-})();
-</script>
-
-<script>
-/* 程式碼實作：三台真功能打字演示；離屏/背景暫停，關動畫直接完成 */
-(function(){
- var stage=document.getElementById("codeStage"); if(!stage) return;
- var panel=document.getElementById("codePanel"), codeEl=document.getElementById("edCode");
- var fileEl=document.getElementById("edFile"), langEl=document.getElementById("edLang"), statusLang=document.getElementById("edStatusLang");
- var readyEl=document.getElementById("edReady"), posEl=document.getElementById("edPos"), caption=document.getElementById("codeCaption"), desc=document.getElementById("edDesc");
- var tabs=Array.prototype.slice.call(stage.querySelectorAll("[data-code-bot]"));
- var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- function animOff(){return reduced||document.documentElement.classList.contains("no-anim");}
- function T(t,c){return [t,c||""];}
- var BOTS={
-  kawaii:{file:"guard.py",lang:"PYTHON",status:"Python",caption:"kawaii · 防護處置",desc:"kawaii 用 Python 掃描詐騙圖，確定危險才刪除並記錄警告。",lines:[
-   [T("# kawaii · protection","tok-c")],
-   [T("async def","tok-k"),T(" "),T("guard","tok-f"),T("(message):","tok-p")],
-   [T("    result = "),T("await","tok-k"),T(" ocr."),T("scan","tok-f"),T("(message)","tok-p")],
-   [T("    "),T("if","tok-k"),T(" result.scam:")],
-   [T("        "),T("await","tok-k"),T(" message."),T("delete","tok-f"),T("()","tok-p")],
-   [T("        "),T("await","tok-k"),T(" "),T("log_warning","tok-f"),T("(message)","tok-p")],
-   [T("    "),T("return","tok-k"),T(" result")]
-  ]},
-  atlantis:{file:"observe.rs",lang:"RUST",status:"Rust",caption:"Atlantis · 只警告，不處罰",desc:"Atlantis 用 Rust 觀察風險，只發警告，不處罰成員。",lines:[
-   [T("// Atlantis · warn only","tok-c")],
-   [T("async fn","tok-k"),T(" "),T("observe","tok-f"),T("(event: Event) {","tok-p")],
-   [T("    let","tok-k"),T(" risk = "),T("scan","tok-f"),T("(&event)."),T("await","tok-k"),T(";","tok-p")],
-   [T("    "),T("if","tok-k"),T(" risk."),T("is_dangerous","tok-f"),T("() {","tok-p")],
-   [T("        "),T("warn","tok-f"),T("(&event, risk)."),T("await","tok-k"),T(";","tok-p")],
-   [T("    }","tok-p")],
-   [T("}","tok-p")]
-  ]},
-  mochi:{file:"voice.py",lang:"PYTHON",status:"Python",caption:"Mochi · 語音陪伴",desc:"Mochi 用 Python 待在語音頻道，斷線自動重連。",lines:[
-   [T("# Mochi · voice companion","tok-c")],
-   [T("async def","tok-k"),T(" "),T("keep_voice","tok-f"),T("(bot):","tok-p")],
-   [T("    "),T("while","tok-k"),T(" "),T("True","tok-n"),T(":","tok-p")],
-   [T("        "),T("if not","tok-k"),T(" bot.voice_client:")],
-   [T("            "),T("await","tok-k"),T(" channel."),T("connect","tok-f"),T("()","tok-p")],
-   [T("        "),T("await","tok-k"),T(" asyncio."),T("sleep","tok-f"),T("(", "tok-p"),T("30","tok-n"),T(")","tok-p")]
-  ]}
- };
  var current="kawaii", timer=null, visible=false, started=false;
  var lineEls=[], segEls=[], caret=document.createElement("span"); caret.className="ed-caret";
  var li=0, si=0, ci=0, done=false;
