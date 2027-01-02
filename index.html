@@ -1011,7 +1011,7 @@ html.no-anim .skel{animation:none}
 .ed-ready i{width:8px;height:8px;border-radius:50%;background:rgba(244,242,236,.28);transition:background 300ms var(--ease),box-shadow 300ms var(--ease)}
 .editor.is-done .ed-ready{color:var(--accent)}
 .editor.is-done .ed-ready i{background:var(--accent);box-shadow:0 0 14px rgba(168,195,174,.85)}
-.ed-body{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 54px;min-height:438px}
+.ed-body{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 54px}
 .ed-code{padding:22px 8px 24px 0;font-family:var(--mono);font-size:clamp(12.5px,2.7vw,15px);line-height:1.85;overflow:hidden}
 .ed-line{display:grid;grid-template-columns:52px minmax(0,1fr);min-height:1.85em;border-left:2px solid transparent;transition:background 220ms var(--ease),border-color 220ms var(--ease)}
 .ed-line.is-active{background:linear-gradient(90deg,rgba(168,195,174,.075),transparent 72%);border-left-color:rgba(168,195,174,.55)}
@@ -1030,7 +1030,7 @@ html.no-anim .ed-caret{animation:none}
 .code-note{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;color:var(--ink3);font-size:14px}
 .code-replay{min-height:44px;padding:0 18px;border:1px solid var(--btnline);border-radius:999px;background:var(--btn);color:var(--ink);font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;flex:none;transition:border-color 180ms var(--ease),transform 120ms var(--ease)}
 .code-replay:hover{border-color:rgba(168,195,174,.45)}.code-replay:active{transform:scale3d(.97,.97,1)}
-@media(max-width:560px){.code-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.code-tab{padding:0 8px;justify-content:center;font-size:14px;gap:6px}.code-tab small{font-size:10px}.ed-body{grid-template-columns:minmax(0,1fr) 30px;min-height:386px}.ed-code{font-size:11.5px;line-height:1.8}.ed-line{grid-template-columns:40px minmax(0,1fr)}.ed-no{padding-right:11px}.ed-code{padding-top:18px}.ed-map::before{inset:18px 6px}.code-note{align-items:flex-start;flex-direction:column}.ed-status{gap:12px}.ed-status .ed-hide-s{display:none}}
+@media(max-width:560px){.code-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.code-tab{padding:0 8px;justify-content:center;font-size:14px;gap:6px}.code-tab small{font-size:10px}.ed-body{grid-template-columns:minmax(0,1fr) 30px}.ed-code{font-size:11.5px;line-height:1.8}.ed-line{grid-template-columns:40px minmax(0,1fr)}.ed-no{padding-right:11px}.ed-code{padding-top:18px}.ed-map::before{inset:18px 6px}.code-note{align-items:flex-start;flex-direction:column}.ed-status{gap:12px}.ed-status .ed-hide-s{display:none}}
 
 </style>
 </head>
@@ -2916,23 +2916,26 @@ if (!reduced && window.matchMedia("(pointer: fine)").matches) {
   timer=null;
   if(done||!visible||document.hidden) return;
   if(animOff()){finish();return;}
-  var data=BOTS[current], segs=data._segs[li], seg=segs[si];
-  ci++; segEls[li][si].textContent=seg[0].slice(0,ci);
-  var col=1; for(var j=0;j<si;j++)col+=segs[j][0].length; col+=ci;
-  posEl.textContent="Ln "+(li+1)+", Col "+col; placeCaret();
-  var ch=seg[0].charAt(ci-1), delay=13+Math.random()*17;
-  if(ch===" "||ch==="."||ch==="(")delay+=16;
-  if(ci>=seg[0].length){
-   si++; ci=0;
-   if(si>=segs.length){
-    li++; si=0; delay=150;
-    if(li>=data.lines.length){finish();return;}
-    markActive(); placeCaret();
+  var data=BOTS[current], budget=5, delay=16+Math.random()*8;
+  while(budget-->0){
+   var segs=data._segs[li], seg=segs[si];
+   ci++; segEls[li][si].textContent=seg[0].slice(0,ci);
+   if(ci>=seg[0].length){
+    si++; ci=0;
+    if(si>=segs.length){
+     li++; si=0; delay=55;
+     if(li>=data.lines.length){finish();return;}
+     markActive(); budget=0;
+    }
    }
   }
+  var cur=data._segs[li], col=1;
+  for(var j=0;j<si;j++)col+=cur[j][0].length;
+  col+=ci;
+  posEl.textContent="Ln "+(li+1)+", Col "+col; placeCaret();
   timer=setTimeout(step,delay);
  }
- function play(){stop(); if(animOff()){finish();return;} if(visible&&!done&&!document.hidden){placeCaret(); timer=setTimeout(step,180);} }
+ function play(){stop(); if(animOff()){finish();return;} if(visible&&!done&&!document.hidden){placeCaret(); timer=setTimeout(step,60);} }
  function select(bot,focus){
   stop(); build(bot); started=true; play();
   if(focus){var t=stage.querySelector('[data-code-bot="'+bot+'"]'); if(t)t.focus();}
