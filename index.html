@@ -170,8 +170,10 @@ h2{margin:0;font-size:clamp(28px,4.5vw,40px);font-weight:700;letter-spacing:-.02
 .warn-card dl{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:14px}
 .warn-card dt{color:var(--ink3);font-family:var(--mono);font-size:12px;letter-spacing:.08em;padding-top:2px}
 .warn-card dd{margin:0;color:var(--ink2)}
-.typing{display:inline-flex;gap:5px;padding:6px 0}
-.typing i{width:7px;height:7px;border-radius:50%;background:#888;animation:breathe 1.2s var(--ease) infinite}
+.typing{display:inline-flex;gap:5px;padding:6px 0;opacity:0;visibility:hidden}
+.demo.play .typing{animation:typingLife 2.4s var(--ease) 2.9s both}
+@keyframes typingLife{0%{opacity:0;visibility:visible}12%,82%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+.typing i{width:7px;height:7px;border-radius:50%;background:#888;animation:breathe 1.2s var(--ease) 2 both}
 .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
 .demo-note{margin:16px 0 0;font-size:14px;color:var(--ink3)}
 .cmp{border-top:1px solid var(--line)}
@@ -423,7 +425,7 @@ h1 .ch:nth-child(6){animation-delay:.35s}
 @keyframes warnIn{from{opacity:0;transform:translate3d(0,10px,0) scale3d(.98,.98,1)}to{opacity:1;transform:translate3d(0,0,0) scale3d(1,1,1)}}
 .demo.play .warn-card{animation:warnIn .65s var(--ease) 2.15s both}
 @keyframes typingBounce{0%,60%,100%{transform:translate3d(0,0,0);opacity:.45}30%{transform:translate3d(0,-4px,0);opacity:1}}
-.typing i{animation:typingBounce 1.2s var(--ease) infinite}
+.typing i{animation:typingBounce 1.2s var(--ease) 2 both}
 /* 結尾大字 X 微光呼吸 */
 @keyframes xPulse{from{opacity:.82}to{opacity:1}}
 .closing-name .x{animation:xPulse 3s ease-in-out infinite alternate}
